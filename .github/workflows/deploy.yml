@@ -1,0 +1,77 @@
+# Deploy rehearsal on a hosted runner. Production deploy is manual (see README).
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag (full git SHA) published by release.yml
+        required: true
+      model_version:
+        description: Model bundle to serve
+        default: test-fixture-mlp
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MODEL_VERSION: ${{ inputs.model_version }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements-dev.txt -c constraints.txt
+          pip install -e . --no-deps
+
+      - name: Build fixture bundles
+        run: python scripts/make_fixture_bundle.py --out models
+
+      - name: Check bundle exists
+        run: test -f "models/$MODEL_VERSION/metadata.json"
+
+      - name: Write .env (release manifest)
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "IMAGE_REPO=ghcr.io/${owner}/churn-api"
+            echo "IMAGE_TAG=${IMAGE_TAG}"
+            echo "MODEL_VERSION=${MODEL_VERSION}"
+          } > .env
+          cat .env
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy
+        run: |
+          env -u MODEL_VERSION -u IMAGE_TAG docker compose pull api
+          env -u MODEL_VERSION -u IMAGE_TAG docker compose up -d --no-build --wait api
+
+      - name: Assert served version
+        run: curl -fsS localhost:8000/ready | grep -q "\"$MODEL_VERSION\""
+
+      - name: Smoke
+        run: bash scripts/smoke.sh
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs api || true
+
+      - name: Tear down
+        if: always()
+        run: docker compose down
