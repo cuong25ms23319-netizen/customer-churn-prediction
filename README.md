@@ -49,19 +49,20 @@ rules), `api/` (FastAPI app), `monitoring/`, `scripts/`, `.github/workflows/`.
 
 ## Results
 
-Validation split (n = 1056), local development run `dev2`; Brier is in-sample (Platt fitted on
-the same split). Final `v1` numbers come from `make train VERSION=v1` (`reports/metrics_val.json`).
+Validation split (n = 1056), official `v1` run (`make train VERSION=v1` in the trainer container,
+2026-12-01, `reports/metrics_val.json`). Brier is in-sample (Platt fitted on the same split).
 
 | Exp | Model | Val AP | Val ROC-AUC | Val F1 @ threshold | Lift@10% | Test AP (95% CI) |
 | --- | --- | --- | --- | --- | --- | --- |
 | E00 | prior baseline | 0.265 | 0.500 | n/a | 1.17 | TBD |
 | E01 | logistic regression | 0.641 | 0.839 | 0.628 | 2.63 | TBD |
-| E02 | XGBoost | 0.649 | 0.839 | 0.643 | 2.78 | TBD |
-| E03 | MLP (3 seeds) | 0.659 ± 0.007 | 0.839 | 0.631 | 2.81 | TBD |
+| E02 | XGBoost | 0.668 | 0.846 | 0.640 | 2.70 | TBD |
+| E03 | MLP (3 seeds) | 0.656 ± 0.011 | 0.839 | 0.633 | 2.81 | TBD |
 | E04 | MLP + pos_weight (3 seeds) | 0.650 ± 0.009 | 0.835 | 0.626 | 2.81 | TBD |
 
-Champion rule: best validation AP, simplest model within 0.01 → E02 XGBoost in the `dev2` run,
-threshold 0.350. Test numbers are filled once, after the human review, from
+Champion rule: best validation AP, simplest model within 0.01 → E02 XGBoost (`models/v1`),
+threshold 0.321. `models/v2` is the E03 MLP (val AP 0.661, seed 42), kept for the promote /
+rollback demo. Test numbers are filled once, after the human review, from
 `reports/test_metrics.json` (`make evaluate-test`). Details: [docs/MODEL_CARD.md](docs/MODEL_CARD.md),
 `reports/experiments.csv`, `reports/feature_ablation.md`, `reports/fairness_val.md`.
 

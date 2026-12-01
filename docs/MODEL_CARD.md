@@ -1,9 +1,9 @@
 # Model card — telco churn classifier (draft)
 
-Status: **draft**. Validation numbers below come from the local development run
-`make train-local VERSION=dev2 MODEL=auto` (2026-11-30, macOS arm64, `--no-mlflow`). The `v1`
-bundle is produced by `make train VERSION=v1` in the trainer container and must be re-read from
-`reports/metrics_val.json` afterwards. **Test-set numbers are TBD**: the test split is evaluated
+Status: **draft**. Validation numbers below come from the official `v1` run,
+`make train VERSION=v1` in the trainer container (2026-12-01, Linux arm64, logged to MLflow).
+An earlier macOS development run gave XGBoost val AP 0.649 instead of 0.668: XGBoost results differ
+between platforms, so always quote the container run. **Test-set numbers are TBD**: the test split is evaluated
 once, after a human review of the validation numbers (`make evaluate-test`).
 
 ## Intended use
@@ -30,21 +30,20 @@ used only for the fairness audit.
   (LR < XGB < MLP). Platt scaling on validation logits; threshold = max F1 with recall >= 0.70 and
   precision >= 0.50.
 
-## Validation results (dev2 run, validation split, n = 1056)
+## Validation results (v1 run, validation split, n = 1056)
 
 | Exp | Model | AP (mean ± std over seeds) | ROC-AUC | Brier (in-sample) | Precision | Recall | F1 | Lift@10% |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E00 | prior | 0.2652 | 0.5000 | 0.1948 | n/a | n/a | n/a | 1.17 |
-| E01 | LR | 0.6412 | 0.8386 | 0.1381 | 0.560 | 0.714 | 0.628 | 2.63 |
-| E02 | XGBoost | 0.6494 | 0.8393 | 0.1381 | 0.580 | 0.721 | 0.643 | 2.78 |
-| E03 | MLP | 0.6589 ± 0.0068 | 0.8390 | 0.1373 | 0.573 | 0.704 | 0.631 | 2.81 |
+| E01 | LR | 0.6411 | 0.8385 | 0.1381 | 0.556 | 0.721 | 0.628 | 2.63 |
+| E02 | XGBoost | 0.6683 | 0.8456 | 0.1349 | 0.548 | 0.768 | 0.640 | 2.70 |
+| E03 | MLP | 0.6561 ± 0.0111 | 0.8389 | 0.1374 | 0.562 | 0.725 | 0.633 | 2.81 |
 | E04 | MLP + pos_weight | 0.6504 ± 0.0094 | 0.8354 | 0.1382 | 0.545 | 0.736 | 0.626 | 2.81 |
 
-Champion of that run: **E02 XGBoost** (E03 mean AP 0.6589 is best; E02 is the simplest candidate
-within 0.01). Threshold 0.3496 (`constrained_f1`, feasible range [0.247, 0.369]),
-`threshold_high` 0.6762, Platt a = 5.10, b = -1.05. Columns other than AP are for the seed-42 MLP.
+Champion: **E02 XGBoost** (best validation AP). Threshold 0.3206 (`constrained_f1`),
+`threshold_high` 0.6453, Platt a = 0.974, b = -0.904. Columns other than AP are for the seed-42 MLP.
 Feature ablation: no measurable AP gain from the engineered features (LR ΔAP -0.002
-[-0.005, +0.001], XGB ΔAP -0.019 [-0.041, +0.003]; `reports/feature_ablation.md`).
+[-0.005, +0.001], XGB ΔAP -0.002 [-0.010, +0.007]; `reports/feature_ablation.md`).
 
 ## Test results
 
@@ -54,8 +53,8 @@ lift@10% >= 2.5. Missed targets are reported as missed.
 
 ## Fairness
 
-Validation, exploratory (`reports/fairness_val.md`, dev2 run): gender TPR / FPR gaps are
-inconclusive (CIs contain 0). SeniorCitizen FPR gap +0.20 [+0.10, +0.31] is **flagged**: senior
+Validation, exploratory (`reports/fairness_val.md`, v1 run): gender TPR / FPR gaps are
+inconclusive (CIs contain 0). SeniorCitizen FPR gap +0.19 [+0.09, +0.29] is **flagged**: senior
 customers who do not churn are flagged more often at the global threshold. The pooled
 validation + test table is produced once with the test run (`reports/fairness_test.md`); it is
 report-only and does not change the model.
