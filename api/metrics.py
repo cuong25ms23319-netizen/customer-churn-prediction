@@ -24,6 +24,83 @@ PREDICTIONS = Counter(
 )
 MODEL_INFO = Gauge("model_info", "Loaded model bundle (1 when loaded)", ["model_version"])
 
+# Business metrics for the executive dashboard. Labels are low-cardinality categories only,
+# never a customer identifier.
+SEGMENT_PREDICTIONS = Counter(
+    "churn_segment_predictions",
+    "Served predictions by risk level, contract type and tenure band",
+    ["risk_level", "contract", "tenure_band", "model_version"],
+)
+MONTHLY_CHARGES = Counter(
+    "churn_scored_monthly_charges",
+    "Sum of MonthlyCharges of scored customers (revenue exposure), by risk level and contract",
+    ["risk_level", "contract", "model_version"],
+)
+ACTIONS = Counter(
+    "churn_suggested_actions",
+    "Suggested retention actions handed to the care team",
+    ["action", "risk_level", "model_version"],
+)
+MODEL_QUALITY = Gauge(
+    "model_validation_metric",
+    "Validation metric of the loaded bundle (from metadata.json)",
+    ["model_version", "metric"],
+)
+
+QUALITY_METRICS = ("ap", "roc_auc", "precision", "recall", "lift_at_10")
+
+
+def tenure_band(tenure: int) -> str:
+    if tenure <= 6:
+        return "0-6 months"
+    if tenure <= 24:
+        return "7-24 months"
+    return "25+ months"
+
+
+def record_business(row: dict, level: str, action: str, version: str) -> None:
+    contract = str(row["Contract"])
+    SEGMENT_PREDICTIONS.labels(level, contract, tenure_band(int(row["tenure"])), version).inc()
+    MONTHLY_CHARGES.labels(level, contract, version).inc(float(row["MonthlyCharges"]))
+    ACTIONS.labels(action, level, version).inc()
+
+
+CONTRACTS = ("Month-to-month", "One year", "Two year")
+RISK_LEVELS = ("low", "medium", "high")
+TENURE_BANDS = ("0-6 months", "7-24 months", "25+ months")
+
+
+def init_business_series(version: str) -> None:
+    """Create every business series at 0 when a bundle loads.
+
+    Prometheus' increase() cannot count the first value of a series it has never seen at 0, so
+    without this the first scoring run after a restart would be under-counted on the dashboard.
+    """
+    from churn import rules
+
+    actions = (
+        rules.ROUTINE,
+        rules.LONGER_CONTRACT,
+        rules.BETTER_PLAN,
+        rules.ONBOARDING,
+        rules.TECH_SUPPORT,
+        rules.DEFAULT,
+    )
+    for level in RISK_LEVELS:
+        for contract in CONTRACTS:
+            MONTHLY_CHARGES.labels(level, contract, version).inc(0)
+            for band in TENURE_BANDS:
+                SEGMENT_PREDICTIONS.labels(level, contract, band, version).inc(0)
+        for action in actions:
+            ACTIONS.labels(action, level, version).inc(0)
+        PREDICTIONS.labels(level, version).inc(0)
+
+
+def set_model_quality(version: str, metrics_val: dict) -> None:
+    for name in QUALITY_METRICS:
+        if metrics_val.get(name) is not None:
+            MODEL_QUALITY.labels(version, name).set(float(metrics_val[name]))
+
 
 def init_series() -> None:
     for route in ("/predict", "/explain"):

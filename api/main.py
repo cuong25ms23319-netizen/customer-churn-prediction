@@ -75,6 +75,8 @@ def _load(app: FastAPI, settings: Settings) -> None:
     app.state.bundle = bundle
     app.state.explainer = explainer
     metrics.MODEL_INFO.labels(bundle.version).set(1)
+    metrics.set_model_quality(bundle.version, bundle.metadata.get("metrics_val", {}))
+    metrics.init_business_series(bundle.version)
     log.info("loaded bundle %s (%s)", bundle.version, bundle.model_type)
 
 
@@ -88,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         metrics.MODEL_INFO.clear()
+        metrics.MODEL_QUALITY.clear()
         metrics.init_series()
         _load(app, settings)
         yield
@@ -123,14 +126,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with _INFER_LOCK:
             score = float(predict_proba(bundle, pd.DataFrame([row]))[0])
         level = risk_level(score, bundle.metadata)
+        action = suggest_action(row, level, bundle.metadata["rule_params"])
         metrics.CHURN_SCORE.labels(bundle.version).observe(score)
         metrics.PREDICTIONS.labels(level, bundle.version).inc()
+        metrics.record_business(row, level, action, bundle.version)
         return PredictResponse(
             churn_score=score,
             risk_level=level,
             threshold=bundle.metadata["threshold"],
             model_version=bundle.version,
-            suggested_action=suggest_action(row, level, bundle.metadata["rule_params"]),
+            suggested_action=action,
         )
 
     @app.post("/explain", response_model=ExplainResponse)

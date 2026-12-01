@@ -63,6 +63,12 @@
   },
   "links": [
     {
+      "title": "Executive dashboard",
+      "type": "link",
+      "url": "/d/churn-executive",
+      "icon": "dashboard"
+    },
+    {
       "title": "Prometheus alerts",
       "type": "link",
       "url": "http://localhost:9090/alerts",

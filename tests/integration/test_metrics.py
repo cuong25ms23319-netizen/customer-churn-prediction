@@ -67,3 +67,58 @@ def test_preinitialised_series_start_at_zero():
         "http_requests_total", {"route": "/explain", "method": "POST", "status": "503"}
     )
     assert value == 0.0
+
+
+def test_business_metrics(make_client, example):
+    with make_client("test-fixture-lr") as c:
+        body = c.post("/predict", json=example).json()
+        text = c.get("/metrics").text
+    samples = _samples(text)
+    level, action = body["risk_level"], body["suggested_action"]
+    seg = [s for s in samples if s.name == "churn_segment_predictions_total"]
+    assert any(
+        s.labels["risk_level"] == level
+        and s.labels["contract"] == example["Contract"]
+        and s.labels["tenure_band"] == "0-6 months"
+        and s.value >= 1
+        for s in seg
+    )
+    rev = [s for s in samples if s.name == "churn_scored_monthly_charges_total"]
+    assert any(
+        s.labels["risk_level"] == level and s.value >= example["MonthlyCharges"] for s in rev
+    )
+    acts = [s for s in samples if s.name == "churn_suggested_actions_total"]
+    assert any(s.labels["action"] == action for s in acts)
+    quality = {
+        s.labels["metric"]
+        for s in samples
+        if s.name == "model_validation_metric" and s.labels["model_version"] == "test-fixture-lr"
+    }
+    assert {"ap", "roc_auc", "recall"} <= quality
+    for s in seg + rev + acts:
+        assert set(s.labels) <= {"risk_level", "contract", "tenure_band", "action", "model_version"}
+
+
+def test_tenure_band():
+    from api.metrics import tenure_band
+
+    assert [tenure_band(t) for t in (0, 6, 7, 24, 25, 72)] == [
+        "0-6 months",
+        "0-6 months",
+        "7-24 months",
+        "7-24 months",
+        "25+ months",
+        "25+ months",
+    ]
+
+
+def test_business_series_preinitialised(make_client):
+    with make_client("test-fixture-xgb") as c:
+        text = c.get("/metrics").text
+    seg = [
+        s
+        for s in _samples(text)
+        if s.name == "churn_segment_predictions_total"
+        and s.labels["model_version"] == "test-fixture-xgb"
+    ]
+    assert len(seg) == 27  # 3 risk levels x 3 contracts x 3 tenure bands

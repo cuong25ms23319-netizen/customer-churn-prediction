@@ -684,6 +684,425 @@ def build() -> dict:
     }
 
 
+EXEC_OUT = OUT.parent / "churn-executive.json"
+
+
+def header(title: str, subtitle: str) -> str:
+    return (
+        f'<div style="background:linear-gradient(90deg,{NAVY} 0%,{BLUE} 100%);color:#ffffff;'
+        "padding:14px 22px;border-radius:4px;font-family:'Segoe UI',Inter,Arial,sans-serif;"
+        'height:100%;box-sizing:border-box">'
+        f'<div style="font-size:22px;font-weight:600;letter-spacing:.2px">{title}</div>'
+        f'<div style="font-size:13px;opacity:.88;margin-top:4px">{subtitle}</div></div>'
+    )
+
+
+def bars(title, pos, expr, unit, desc, colour=BLUE, decimals=0, overrides=None, maxv=None):
+    label = expr.split("sum by (")[1].split(")")[0]  # bar names come from the grouping label
+    defaults = {"unit": unit, "decimals": decimals, "min": 0}
+    defaults["color"] = {"mode": "fixed", "fixedColor": colour}
+    if maxv is not None:
+        defaults["max"] = maxv
+    return panel(
+        "bargauge",
+        title,
+        pos,
+        [target(expr, "{{" + label + "}}", instant=True)],
+        desc,
+        defaults,
+        {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": True,
+            "valueMode": "color",
+            "namePlacement": "top",
+            "sizing": "auto",
+            "text": {"valueSize": 16, "titleSize": 13},
+            "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+        },
+        overrides,
+    )
+
+
+def inc(metric: str, sel: str = "", by: str = "") -> str:
+    """Exact growth of a counter over the dashboard range (customers scored in the period).
+
+    increase() extrapolates to the window edges (7,043 customers read as ~7,570), which is wrong
+    for executive totals. max - min per series is exact as long as the API did not restart
+    mid-range; business series start at 0 when a bundle loads, so a scoring run is counted fully.
+    """
+    agg = f"sum by ({by}) " if by else "sum"
+    sel = f"{metric}{{{sel}}}[$__range]"
+    return f"{agg}(max_over_time({sel}) - min_over_time({sel}))"
+
+
+PRED, SEG = "churn_predictions_total", "churn_segment_predictions_total"
+REV, ACT = "churn_scored_monthly_charges_total", "churn_suggested_actions_total"
+HIGH = 'risk_level="high"'
+ACTIVE = 'risk_level=~"high|medium"'
+HEALTH = (
+    f"min(up{{{JOB}}}) * on() ({ERR_PCT} < bool 1)"
+    " * on() ((count(model_info) or vector(0)) > bool 0)"
+)
+CONTRACTS = [
+    by_name(c, col)
+    for c, col in (("Month-to-month", BAD), ("One year", ORANGE), ("Two year", BLUE))
+]
+LIMITS = f"""<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;\
+line-height:1.55">
+<ul style="margin:0;padding-left:18px">
+<li><b style="color:{BAD}">Fairness:</b> at the same threshold, senior customers who would stay \
+are flagged as high risk more often (false-positive rate +19 points on validation). Review \
+before making offers to this group.</li>
+<li><b>Accuracy shown is from validation.</b> The one-time final test result is due in week 4.</li>
+<li><b>Data:</b> the public IBM telco sample, one snapshot, not live billing data.</li>
+<li><b>Revenue at risk</b> = monthly charges of high-risk customers. It is exposure, not a \
+forecast of lost revenue.</li>
+<li><b>Recommended actions</b> are suggestions for staff. Their effect on retention has not been \
+measured yet.</li>
+</ul></div>"""
+
+
+def build_executive() -> dict:
+    p: list[dict] = []
+    p.append(
+        panel(
+            "text",
+            "",
+            (0, 0, 24, 3),
+            [],
+            options={
+                "mode": "html",
+                "content": header(
+                    "Customer Retention &middot; Executive Overview",
+                    "Which customers are likely to leave, how much monthly revenue they "
+                    "represent, and what the care team should do. Figures cover customers scored "
+                    "in the selected period (default: last 24 h; run "
+                    "<code>scripts/score_portfolio.py</code> daily).",
+                ),
+            },
+        )
+    )
+    p[-1]["transparent"] = True
+
+    p.append(row("At a glance", 3))
+    y = 4
+    p += [
+        kpi(
+            "Customers scored",
+            (0, y, 4, 5),
+            inc(PRED),
+            "short",
+            "",
+            [(None, NAVY)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "High-risk customers",
+            (4, y, 4, 5),
+            inc(PRED, HIGH),
+            "short",
+            "",
+            [(None, BAD)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "High-risk share",
+            (8, y, 4, 5),
+            f"{inc(PRED, HIGH)} / {inc(PRED)}",
+            "percentunit",
+            "",
+            [(None, ORANGE)],
+            decimals=1,
+            spark=False,
+        ),
+        kpi(
+            "Monthly revenue at risk",
+            (12, y, 4, 5),
+            inc(REV, HIGH),
+            "currencyUSD",
+            "",
+            [(None, BAD)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "Revenue at risk share",
+            (16, y, 4, 5),
+            f"{inc(REV, HIGH)} / {inc(REV)}",
+            "percentunit",
+            "",
+            [(None, ORANGE)],
+            decimals=1,
+            spark=False,
+        ),
+        kpi(
+            "System health",
+            (20, y, 4, 5),
+            HEALTH,
+            "none",
+            "",
+            [(None, BAD), (1, GOOD)],
+            spark=False,
+            no_value="UNKNOWN",
+            mappings=[
+                {
+                    "type": "value",
+                    "options": {
+                        "0": {"text": "ATTENTION", "color": BAD},
+                        "1": {"text": "HEALTHY", "color": GOOD},
+                    },
+                }
+            ],
+        ),
+    ]
+
+    p.append(row("Where is the risk", 9))
+    y = 10
+    p.append(
+        bars(
+            "High-risk customers by contract",
+            (0, y, 8, 8),
+            f"sort_desc({inc(SEG, HIGH, 'contract')})",
+            "short",
+            "Number of high-risk customers per contract type.",
+            colour=BAD,
+            overrides=CONTRACTS,
+        )
+    )
+    p.append(
+        bars(
+            "High-risk share by customer tenure",
+            (8, y, 8, 8),
+            f"sort_desc({inc(SEG, HIGH, 'tenure_band')} / {inc(SEG, '', 'tenure_band')})",
+            "percentunit",
+            "Share of customers in each tenure band that are high risk.",
+            colour=ORANGE,
+            decimals=1,
+            maxv=1,
+        )
+    )
+    p.append(
+        panel(
+            "piechart",
+            "Monthly revenue at risk by contract",
+            (16, y, 8, 8),
+            [target(inc(REV, HIGH, "contract"), "{{contract}}", instant=True)],
+            "Monthly charges of high-risk customers, split by contract type.",
+            {"unit": "currencyUSD", "decimals": 0, "color": {"mode": "palette-classic"}},
+            {
+                "pieType": "donut",
+                "displayLabels": ["percent"],
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "right",
+                    "showLegend": True,
+                    "values": ["value", "percent"],
+                },
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                "tooltip": {"mode": "single"},
+            },
+            CONTRACTS,
+        )
+    )
+
+    p.append(row("What the care team should do", 18))
+    y = 19
+    p.append(
+        bars(
+            "Recommended actions (high and medium risk)",
+            (0, y, 12, 9),
+            f"sort_desc({inc(ACT, ACTIVE, 'action')})",
+            "short",
+            "How many customers each suggested action applies to.",
+            colour=NAVY,
+        )
+    )
+    seg = panel(
+        "table",
+        "High-risk customers by segment",
+        (12, y, 12, 9),
+        [
+            target(
+                f"sort_desc({inc(SEG, HIGH, 'contract, tenure_band')})",
+                "",
+                instant=True,
+                fmt="table",
+            )
+        ],
+        "Where to focus: high-risk customers per contract type and tenure band.",
+        {"custom": {"align": "left", "cellOptions": {"type": "auto"}}, "decimals": 0},
+        {
+            "showHeader": True,
+            "cellHeight": "sm",
+            "sortBy": [{"displayName": "High-risk customers", "desc": True}],
+        },
+        [
+            {
+                "matcher": {"id": "byName", "options": "High-risk customers"},
+                "properties": [
+                    {
+                        "id": "custom.cellOptions",
+                        "value": {"type": "gauge", "mode": "basic", "valueDisplayMode": "text"},
+                    },
+                    {"id": "color", "value": {"mode": "continuous-YlRd"}},
+                ],
+            }
+        ],
+    )
+    seg["transformations"] = [
+        {
+            "id": "organize",
+            "options": {
+                "excludeByName": {"Time": True},
+                "indexByName": {"contract": 0, "tenure_band": 1, "Value": 2},
+                "renameByName": {
+                    "contract": "Contract",
+                    "tenure_band": "Tenure",
+                    "Value": "High-risk customers",
+                },
+            },
+        }
+    ]
+    p.append(seg)
+
+    p.append(row("Trend", 28))
+    y = 29
+    ratio = f"sum(increase({PRED}{{{HIGH}}}[$__interval])) / sum(increase({PRED}[$__interval]))"
+    p.append(
+        series(
+            "High-risk share over time",
+            (0, y, 12, 8),
+            [target(ratio, "high-risk share")],
+            "percentunit",
+            "Share of scored customers that are high risk.",
+            colour=ORANGE,
+            decimals=1,
+            minv=0,
+            maxv=1,
+        )
+    )
+    p[-1]["interval"] = "5m"
+    p.append(
+        series(
+            "Monthly revenue scored, by risk level",
+            (12, y, 12, 8),
+            [target(f"sum by (risk_level) (increase({REV}[$__interval]))", "{{risk_level}}")],
+            "currencyUSD",
+            "Monthly charges of scored customers per interval.",
+            stacked=True,
+            bars=True,
+            decimals=0,
+            overrides=RISK,
+        )
+    )
+    p[-1]["interval"] = "5m"
+
+    p.append(row("Can we trust the numbers?", 37))
+    y = 38
+    p += [
+        kpi(
+            "Model in service",
+            (0, y, 4, 6),
+            "max by (model_version) (model_info) or on() "
+            'label_replace(vector(0), "model_version", "No model", "", "")',
+            "none",
+            "",
+            [(None, BAD), (1, NAVY)],
+            spark=False,
+            text="name",
+            legend="{{model_version}}",
+        ),
+        panel(
+            "gauge",
+            "Ranking quality (AP)",
+            (4, y, 4, 6),
+            [target('max(model_validation_metric{metric="ap"})', "AP", instant=True)],
+            "Average precision on validation. Target 0.60; random ranking scores 0.27.",
+            {
+                "unit": "none",
+                "decimals": 2,
+                "min": 0,
+                "max": 1,
+                "color": {"mode": "thresholds"},
+                "thresholds": thresholds((None, BAD), (0.6, GOOD)),
+            },
+            {
+                "showThresholdMarkers": True,
+                "showThresholdLabels": False,
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+            },
+        ),
+        kpi(
+            "Churners caught (recall)",
+            (8, y, 4, 6),
+            'max(model_validation_metric{metric="recall"})',
+            "percentunit",
+            "",
+            [(None, BAD), (0.7, GOOD)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "Top-10% lift",
+            (12, y, 4, 6),
+            'max(model_validation_metric{metric="lift_at_10"})',
+            "suffix:×",
+            "",
+            [(None, BAD), (2.5, GOOD)],
+            decimals=1,
+            spark=False,
+        ),
+        panel(
+            "text",
+            "Known issues and limits",
+            (16, y, 8, 6),
+            [],
+            options={"mode": "html", "content": LIMITS},
+        ),
+    ]
+
+    return {
+        "id": None,
+        "uid": "churn-executive",
+        "title": "Churn - Executive",
+        "description": "Executive view for the senior management team: churn risk, revenue "
+        "exposure, recommended actions and model trust.",
+        "tags": ["churn", "executive", "smt"],
+        "editable": False,
+        "graphTooltip": 0,
+        "refresh": "1m",
+        "time": {"from": "now-24h", "to": "now"},
+        "timepicker": {"refresh_intervals": ["1m", "5m", "15m", "1h"]},
+        "schemaVersion": 39,
+        "version": 1,
+        "templating": {"list": []},
+        "annotations": {"list": []},
+        "links": [
+            {
+                "title": "Operations dashboard",
+                "type": "link",
+                "url": "/d/churn-api",
+                "icon": "dashboard",
+            }
+        ],
+        "panels": p,
+    }
+
+
 if __name__ == "__main__":
-    OUT.write_text(json.dumps(build(), indent=2) + "\n")
-    print(f"wrote {OUT}")
+    ops = build()
+    ops["links"].insert(
+        0,
+        {
+            "title": "Executive dashboard",
+            "type": "link",
+            "url": "/d/churn-executive",
+            "icon": "dashboard",
+        },
+    )
+    OUT.write_text(json.dumps(ops, indent=2) + "\n")
+    EXEC_OUT.write_text(json.dumps(build_executive(), indent=2) + "\n")
+    print(f"wrote {OUT} and {EXEC_OUT}")
