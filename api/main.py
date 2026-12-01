@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import threading
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -20,6 +21,10 @@ from api.settings import Settings
 from churn.bundle import Bundle, load_bundle, predict_proba, risk_level
 from churn.explain import build_explainer, explain_one
 from churn.rules import suggest_action
+
+# One inference at a time: concurrent pandas/sklearn calls in the threadpool contend
+# for the GIL and lower throughput; serialising them keeps p95 low under load.
+_INFER_LOCK = threading.Lock()
 
 log = logging.getLogger("churn.api")
 VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -115,7 +120,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/predict", response_model=PredictResponse)
     def predict(customer: CustomerFeatures, bundle: BundleDep) -> PredictResponse:
         row = customer.model_dump()
-        score = float(predict_proba(bundle, pd.DataFrame([row]))[0])
+        with _INFER_LOCK:
+            score = float(predict_proba(bundle, pd.DataFrame([row]))[0])
         level = risk_level(score, bundle.metadata)
         metrics.CHURN_SCORE.labels(bundle.version).observe(score)
         metrics.PREDICTIONS.labels(level, bundle.version).inc()

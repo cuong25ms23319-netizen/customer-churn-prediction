@@ -46,10 +46,10 @@ evaluate-test:
 	docker compose --profile train run --rm trainer python -m churn.evaluate --version $(VERSION)
 
 build:
-	docker compose build
+	docker compose build api
 
-up:
-	docker compose up -d --build --wait api mlflow prometheus grafana
+up: build
+	docker compose up -d --wait api mlflow prometheus grafana
 
 down:
 	docker compose down

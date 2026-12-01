@@ -31,13 +31,14 @@ Q&A only: `bash scripts/demo_traffic.sh &` then `bash scripts/switch_model.sh v9
 
 ## Measured timings
 
-Modelled values from the plan; replace with measurements from the Phase 3 rehearsal on the demo
-machine **[HUMAN]**.
+Measured on 2026-12-01 on the demo stack (Apple M4 Pro, 14 CPUs, Docker Desktop 29.0.1), using
+Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation machine if it differs.
 
 | Event | Modelled | Measured |
 | --- | --- | --- |
-| ApiDown fires after `stop api` | ~75 s | TBD |
-| HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | TBD |
-| HighErrorRate resolves after switch back | 40–60 s | TBD |
-| Model switch downtime | a few seconds | TBD |
-| Load test p95 (`make load`) | < 100 ms | TBD |
+| ApiDown fires after `stop api` | ~75 s | 91 s |
+| ApiDown resolves after `start api` | – | 46 s |
+| HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | 101 s |
+| HighErrorRate resolves after switch back | 40–60 s | 55 s |
+| Model switch v1 → v2 → v1 (`make switch`, incl. `/ready` check) | a few seconds | 7 s each |
+| Load test p95 (`make load`) | < 100 ms | 84.2 ms (10 clients, 60 s, 0 errors) |

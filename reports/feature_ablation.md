@@ -4,5 +4,5 @@ Engineered features (`total_services`, `support_services`, `charge_ratio`) vs ra
 
 | model | AP engineered | AP raw | delta AP | 95% CI | verdict |
 | --- | --- | --- | --- | --- | --- |
-| lr | 0.6412 | 0.6431 | -0.0019 | [-0.0052, +0.0011] | no measurable gain |
-| xgb | 0.6494 | 0.6686 | -0.0192 | [-0.0409, +0.0029] | no measurable gain |
+| lr | 0.6411 | 0.6433 | -0.0022 | [-0.0054, +0.0008] | no measurable gain |
+| xgb | 0.6683 | 0.6703 | -0.0019 | [-0.0102, +0.0067] | no measurable gain |
