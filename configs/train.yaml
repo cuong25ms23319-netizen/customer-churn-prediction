@@ -1,0 +1,29 @@
+seed: 42
+data: {csv: data/raw/telco.csv}
+split: {path: splits/split_v1.json, id: split_v1}
+selection: {tie_margin: 0.01, order: [lr, xgb, mlp]}
+threshold: {min_recall: 0.70, min_precision: 0.50}
+gate: {min_val_ap: 0.55}
+bootstrap: {n_boot: 1000, seed: 42}
+background: {n: 100, seed: 42}
+lr: {C: 1.0, class_weight: balanced, max_iter: 1000}
+xgb:
+  n_estimators: 400
+  learning_rate: 0.05
+  max_depth: 4
+  subsample: 0.8
+  colsample_bytree: 0.8
+  early_stopping_rounds: 50
+  eval_metric: aucpr
+  tree_method: hist
+  n_jobs: 1
+mlp:
+  hidden: [64, 32]
+  dropout: 0.2
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  batch_size: 64
+  max_epochs: 100
+  patience: 10
+  seeds: [42, 123, 2026]
+  export_seed: 42

@@ -1,0 +1,30 @@
+# Same keys as train.yaml; small and fast, for fixture bundles and tests only.
+seed: 42
+data: {csv: data/raw/telco.csv}
+split: {path: splits/split_v1.json, id: split_v1}
+selection: {tie_margin: 0.01, order: [lr, xgb, mlp]}
+threshold: {min_recall: 0.70, min_precision: 0.50}
+gate: {min_val_ap: 0.0}
+bootstrap: {n_boot: 50, seed: 42}
+background: {n: 100, seed: 42}
+lr: {C: 1.0, class_weight: balanced, max_iter: 1000}
+xgb:
+  n_estimators: 30
+  learning_rate: 0.05
+  max_depth: 4
+  subsample: 0.8
+  colsample_bytree: 0.8
+  early_stopping_rounds: 5
+  eval_metric: aucpr
+  tree_method: hist
+  n_jobs: 1
+mlp:
+  hidden: [64, 32]
+  dropout: 0.2
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  batch_size: 64
+  max_epochs: 40   # plan said 5; 5 epochs leave the MLP below the prior on 300 rows (Platt slope < 0)
+  patience: 10
+  seeds: [42]
+  export_seed: 42

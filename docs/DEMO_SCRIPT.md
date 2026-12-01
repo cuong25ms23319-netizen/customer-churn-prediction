@@ -1,0 +1,43 @@
+# Demo script (6-minute live slot)
+
+Live order: predict, explain, promote v1 to v2, rollback, ApiDown. HighErrorRate is rehearsed and
+recorded in Phase 3 and shown live only in Q&A. Every step has a backup screenshot in
+`docs/evidence/` **[HUMAN]**.
+
+## Before the slot
+
+```bash
+cp .env.example .env            # MODEL_VERSION=v1
+make up                         # api, mlflow, prometheus, grafana healthy
+make smoke
+make demo-warmup &              # 10 minutes of traffic so the panels are filled
+```
+
+Open: Swagger `localhost:8000/docs`, Grafana `localhost:3000` (dashboard "Churn API"),
+Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
+
+## Steps
+
+| # | Action | Command | Expect | Backup |
+| --- | --- | --- | --- | --- |
+| 1 | Predict | Swagger `POST /predict` with the example | `risk_level`, `suggested_action` | `evidence/NN-predict.png` |
+| 2 | Explain | Swagger `POST /explain?top_k=5` | contributions sorted by abs(shap), residual ~0 | `evidence/NN-explain.png` |
+| 3 | Promote | `make switch VERSION=v2` | `/ready` shows v2; dashboard panel 6 shows v2 | `evidence/NN-switch-v2.png` |
+| 4 | Rollback | `make switch VERSION=v1` | `/ready` shows v1; row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
+| 5 | ApiDown | `docker compose stop api`, wait, `docker compose start api` | alert pending then firing, then resolved | `evidence/NN-apidown.png` |
+
+Q&A only: `bash scripts/demo_traffic.sh &` then `bash scripts/switch_model.sh v9 --allow-missing`
+(HighErrorRate), fixed with `make switch VERSION=v1`.
+
+## Measured timings
+
+Modelled values from the plan; replace with measurements from the Phase 3 rehearsal on the demo
+machine **[HUMAN]**.
+
+| Event | Modelled | Measured |
+| --- | --- | --- |
+| ApiDown fires after `stop api` | ~75 s | TBD |
+| HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | TBD |
+| HighErrorRate resolves after switch back | 40–60 s | TBD |
+| Model switch downtime | a few seconds | TBD |
+| Load test p95 (`make load`) | < 100 ms | TBD |

@@ -1,0 +1,10 @@
+.git
+.venv
+data/
+models/
+mlruns/
+docs/
+tests/
+reports/
+splits/
+**/__pycache__

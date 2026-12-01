@@ -1,0 +1,14 @@
+data/raw/*
+!data/raw/.gitkeep
+models/*
+!models/.gitkeep
+mlruns/
+mlflow.db
+.env
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/

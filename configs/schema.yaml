@@ -1,0 +1,32 @@
+# Keep every "No" / "Yes" quoted: PyYAML parses bare No/Yes as booleans.
+version: 1
+data:
+  url: https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/1fd6fd70906479be1712e64cfc0ea89f58466629/data/Telco-Customer-Churn.csv
+  path: data/raw/telco.csv
+  expected: {n_rows: 7043, n_churn: 1869, n_blank_total_charges: 11}
+  churn_rate_range: [0.20, 0.35]
+raw_columns: [customerID, gender, SeniorCitizen, Partner, Dependents, tenure, PhoneService, MultipleLines,
+  InternetService, OnlineSecurity, OnlineBackup, DeviceProtection, TechSupport, StreamingTV, StreamingMovies,
+  Contract, PaperlessBilling, PaymentMethod, MonthlyCharges, TotalCharges, Churn]
+id: customerID
+target: {name: Churn, negative: "No", positive: "Yes"}
+audit_only: {gender: ["Female", "Male"], SeniorCitizen: ["0", "1"]}   # never model inputs, never API fields
+numeric_raw:                      # enforced by validation and by Pydantic
+  tenure:         {min: 0, max: 72, integer: true}
+  MonthlyCharges: {min_exclusive: 0, max: 150}
+  TotalCharges:   {min: 0}
+categorical:                      # key order = encoder order; values are exact strings
+  Partner:          ["No", "Yes"]
+  Dependents:       ["No", "Yes"]
+  PhoneService:     ["No", "Yes"]
+  MultipleLines:    ["No", "No phone service", "Yes"]
+  InternetService:  ["DSL", "Fiber optic", "No"]
+  OnlineSecurity:   ["No", "No internet service", "Yes"]
+  OnlineBackup:     ["No", "No internet service", "Yes"]
+  DeviceProtection: ["No", "No internet service", "Yes"]
+  TechSupport:      ["No", "No internet service", "Yes"]
+  StreamingTV:      ["No", "No internet service", "Yes"]
+  StreamingMovies:  ["No", "No internet service", "Yes"]
+  Contract:         ["Month-to-month", "One year", "Two year"]
+  PaperlessBilling: ["No", "Yes"]
+  PaymentMethod:    ["Bank transfer (automatic)", "Credit card (automatic)", "Electronic check", "Mailed check"]

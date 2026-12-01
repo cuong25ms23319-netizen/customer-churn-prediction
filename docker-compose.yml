@@ -1,0 +1,95 @@
+name: churn
+
+x-app: &app
+  image: "${IMAGE_REPO:-churn-api}:${IMAGE_TAG:-local}"
+  build:
+    context: .
+    args:
+      GIT_SHA: "${GIT_SHA:-local}"
+
+services:
+  api:
+    <<: *app
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      MODEL_VERSION: ${MODEL_VERSION:?set MODEL_VERSION in .env}
+      MODELS_ROOT: /models
+    volumes:
+      - ./models:/models:ro
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+
+  mlflow:
+    <<: *app
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --serve-artifacts
+      - --allowed-hosts
+      - "mlflow:*,localhost:*,127.0.0.1:*"
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "5001:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      retries: 5
+      start_period: 20s
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prom-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.4.16
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  trainer:
+    <<: *app
+    profiles: ["train"]
+    command: ["python", "-m", "churn.train", "--config", "configs/train.yaml", "--version", "v1"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODELS_ROOT: /models
+    volumes:
+      - ./models:/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./splits:/app/splits
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+volumes:
+  mlflow-data:
+  prom-data:
+  grafana-data:

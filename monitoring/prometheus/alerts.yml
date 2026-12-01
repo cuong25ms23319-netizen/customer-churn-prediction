@@ -1,0 +1,21 @@
+# 1m windows are demo values; use 5m in production.
+groups:
+  - name: churn-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="churn-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: churn-api target is down}
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="churn-api",route=~"/predict|/explain",status=~"5.."}[1m]))
+            or vector(0)
+          )
+          /
+          clamp_min(sum(rate(http_requests_total{job="churn-api",route=~"/predict|/explain"}[1m])), 0.001)
+          > 0.01
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 5xx ratio on /predict and /explain above 1% over 1m}

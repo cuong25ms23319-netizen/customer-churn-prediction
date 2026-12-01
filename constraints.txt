@@ -1,0 +1,1 @@
+# Filled by 'make freeze' (pip freeze inside the built image); used by the Dockerfile and CI, not by the macOS venv.
