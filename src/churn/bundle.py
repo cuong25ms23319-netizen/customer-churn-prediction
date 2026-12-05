@@ -98,6 +98,10 @@ def save_bundle(
         save_model(tmp, model, model_type)
         np.save(tmp / "background.npy", np.asarray(background, dtype=np.float32))
         (tmp / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        # mkdtemp creates the directory 0700; the serving container runs as another user
+        # (uid 1000) and mounts the bundle read-only, so make it readable by everyone.
+        for path in [tmp, *tmp.rglob("*")]:
+            path.chmod(0o755 if path.is_dir() else 0o644)
         if out_dir.exists():
             shutil.rmtree(out_dir)
         tmp.rename(out_dir)

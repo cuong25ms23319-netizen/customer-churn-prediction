@@ -118,3 +118,14 @@ def test_save_bundle_requires_keys(models_root, tmp_path):
             tmp_path / "x", bundle.preprocessor, bundle.model, "lr", meta, bundle.background
         )
     assert not (tmp_path / "x").exists()
+
+
+def test_bundle_is_readable_by_other_users(models_root, bundle_type):
+    """The api container runs as uid 1000 and mounts models/ read-only (CI container smoke)."""
+    import stat
+
+    root = models_root / f"test-fixture-{bundle_type}"
+    for path in [root, *root.rglob("*")]:
+        mode = stat.S_IMODE(path.stat().st_mode)
+        need = 0o005 if path.is_dir() else 0o004
+        assert mode & need == need, f"{path} mode {oct(mode)}"
