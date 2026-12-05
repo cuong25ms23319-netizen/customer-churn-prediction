@@ -10,3 +10,7 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["api:8000"]
+  - job_name: churn-ops
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ops-exporter:9101"]

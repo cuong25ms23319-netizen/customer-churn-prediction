@@ -77,6 +77,7 @@ def _load(app: FastAPI, settings: Settings) -> None:
     metrics.MODEL_INFO.labels(bundle.version).set(1)
     metrics.set_model_quality(bundle.version, bundle.metadata.get("metrics_val", {}))
     metrics.init_business_series(bundle.version)
+    metrics.init_drift(bundle.version, bundle.reference)
     log.info("loaded bundle %s (%s)", bundle.version, bundle.model_type)
 
 
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         metrics.MODEL_INFO.clear()
         metrics.MODEL_QUALITY.clear()
+        metrics.FEATURE_REFERENCE.clear()
         metrics.init_series()
         _load(app, settings)
         yield
@@ -130,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         metrics.CHURN_SCORE.labels(bundle.version).observe(score)
         metrics.PREDICTIONS.labels(level, bundle.version).inc()
         metrics.record_business(row, level, action, bundle.version)
+        metrics.record_drift(row, score, bundle.reference, bundle.version)
         return PredictResponse(
             churn_score=score,
             risk_level=level,

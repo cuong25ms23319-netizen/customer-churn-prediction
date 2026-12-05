@@ -1,0 +1,56 @@
+# promtool test rules monitoring/prometheus/tests/drift_test.yml
+# Traffic is all "Month-to-month" while the reference is 50/50: Contract drifts, the score does not.
+rule_files:
+  - ../alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'churn_feature_reference_share{job="churn-api",feature="Contract",bin="Month-to-month",model_version="v1"}'
+        values: '0.5x30'
+      - series: 'churn_feature_reference_share{job="churn-api",feature="Contract",bin="Two year",model_version="v1"}'
+        values: '0.5x30'
+      - series: 'churn_feature_reference_share{job="churn-api",feature="_score",bin="b00",model_version="v1"}'
+        values: '1x30'
+      - series: 'churn_feature_bin_total{job="churn-api",feature="Contract",bin="Month-to-month",model_version="v1"}'
+        values: '0+10x30'
+      - series: 'churn_feature_bin_total{job="churn-api",feature="Contract",bin="Two year",model_version="v1"}'
+        values: '0+0x30'
+      - series: 'churn_feature_bin_total{job="churn-api",feature="_score",bin="b00",model_version="v1"}'
+        values: '0+10x30'
+      - series: 'churn_ops_last_status{job="churn-ops",task="retrain",detail="gate: AP 0.61 < champion 0.67 - 0.01"}'
+        values: '-1x10'
+    promql_expr_test:
+      - expr: churn:feature_psi:15m{feature="_score"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'churn:feature_psi:15m{feature="_score",model_version="v1"}'
+            value: 0
+      - expr: round(churn:feature_psi:15m{feature="Contract"}, 0.001)
+        eval_time: 20m
+        exp_samples:
+          - labels: '{feature="Contract",model_version="v1"}'
+            value: 4.604
+      # under the 100-request floor no PSI is reported (no traffic must not look like drift)
+      - expr: churn:feature_psi:15m
+        eval_time: 5m
+        exp_samples: []
+    alert_rule_test:
+      - alertname: FeatureDrift
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: {severity: warning, model_version: v1}
+            exp_annotations:
+              summary: Input data has drifted from the training data (max PSI 4.60 > 0.2)
+              runbook: Check the Drift panel for which fields moved; if real, add the new data to data/incoming/ and run make retrain
+      - alertname: ScoreDrift
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: RetrainFailed
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {severity: warning, job: churn-ops, task: retrain, detail: "gate: AP 0.61 < champion 0.67 - 0.01"}
+            exp_annotations:
+              summary: "Last scheduled retrain failed or was rejected by the quality gate: gate: AP 0.61 < champion 0.67 - 0.01"

@@ -49,6 +49,38 @@ MODEL_QUALITY = Gauge(
 
 QUALITY_METRICS = ("ap", "roc_auc", "precision", "recall", "lift_at_10")
 
+# Drift: live requests counted into the bins of the bundle's reference.json; Prometheus compares
+# the live shares with the reference shares (PSI recording rules in alerts.yml). Labels are a
+# field name and a bin (decile index or category), never a customer value beyond that.
+FEATURE_BINS = Counter(
+    "churn_feature_bin",
+    "Served requests by input field and reference bin (field _score = the churn score)",
+    ["feature", "bin", "model_version"],
+)
+FEATURE_REFERENCE = Gauge(
+    "churn_feature_reference_share",
+    "Share of each bin in the training reference of the loaded bundle",
+    ["feature", "bin", "model_version"],
+)
+
+
+def init_drift(version: str, reference: dict | None) -> None:
+    if not reference:
+        return
+    for feature, spec in reference["features"].items():
+        for bin_, share in spec["shares"].items():
+            FEATURE_REFERENCE.labels(feature, bin_, version).set(float(share))
+            FEATURE_BINS.labels(feature, bin_, version).inc(0)
+
+
+def record_drift(row: dict, score: float, reference: dict | None, version: str) -> None:
+    if not reference:
+        return
+    from churn.drift import bin_row
+
+    for feature, bin_ in bin_row(row, score, reference).items():
+        FEATURE_BINS.labels(feature, bin_, version).inc()
+
 
 def tenure_band(tenure: int) -> str:
     if tenure <= 6:

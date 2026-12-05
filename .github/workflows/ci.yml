@@ -47,6 +47,12 @@ jobs:
           --entrypoint promtool prom/prometheus:v3.16.0
           check config /etc/prometheus/prometheus.yml
 
+      - name: Prometheus rule tests (drift PSI, ops alerts)
+        run: >
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro"
+          --entrypoint promtool prom/prometheus:v3.16.0
+          test rules /etc/prometheus/tests/drift_test.yml
+
       - uses: docker/setup-buildx-action@v3
 
       - name: Build image

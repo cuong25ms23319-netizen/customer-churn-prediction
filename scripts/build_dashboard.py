@@ -177,6 +177,133 @@ def series(
     )
 
 
+PSI_STEPS = [(None, GOOD), (0.1, WARN), (0.2, BAD)]
+DRIFT_NO_DATA = "Not enough traffic (< 100 in 15 min)"
+
+
+def status_map(task_words):
+    """churn_ops_last_status values -1 / 0 / 1 to words and colours."""
+    colours = (BAD, GREY, GOOD)
+    return [
+        {
+            "type": "value",
+            "options": {
+                str(v): {"text": w, "color": c, "index": i}
+                for i, (v, w, c) in enumerate(zip((-1, 0, 1), task_words, colours, strict=True))
+            },
+        }
+    ]
+
+
+def ops_status(task: str) -> str:
+    return f'max(churn_ops_last_status{{job="churn-ops",task="{task}"}})'
+
+
+def ops_time(task: str) -> str:
+    return f'max(churn_ops_last_run_timestamp_seconds{{job="churn-ops",task="{task}"}}) * 1000'
+
+
+def drift_panels(y: int) -> list:
+    psi_bars = panel(
+        "bargauge",
+        "Most drifted fields (PSI, last 15 min)",
+        (0, y, 12, 10),
+        [
+            target(
+                'sort_desc(topk(8, sum by (feature) (churn:feature_psi:15m{feature!="_score"})))',
+                "{{feature}}",
+                instant=True,
+            )
+        ],
+        "The 8 request fields that moved most vs the training data of the served bundle "
+        "(Population Stability Index). Below 0.1 stable, 0.1-0.2 watch, above 0.2 drift "
+        "(FeatureDrift alert).",
+        {
+            "unit": "none",
+            "decimals": 2,
+            "min": 0,
+            "max": 1,
+            "color": {"mode": "thresholds"},
+            "thresholds": thresholds(*PSI_STEPS),
+            "noValue": DRIFT_NO_DATA,
+        },
+        {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": True,
+            "valueMode": "color",
+            "namePlacement": "left",
+            "sizing": "auto",
+            "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+        },
+    )
+    return [
+        psi_bars,
+        kpi(
+            "Score drift (PSI)",
+            (12, y, 4, 5),
+            'max(churn:feature_psi:15m{feature="_score"})',
+            "none",
+            "",
+            PSI_STEPS,
+            decimals=2,
+            spark=False,
+            no_value="Low traffic",
+        ),
+        kpi(
+            "Requests in drift window",
+            (12, y + 5, 4, 5),
+            "sum(churn:drift_volume:15m) or vector(0)",
+            "short",
+            "",
+            [(None, GREY), (100, NAVY)],
+            decimals=0,
+        ),
+        kpi(
+            "Last retrain",
+            (16, y, 4, 5),
+            ops_status("retrain"),
+            "none",
+            "",
+            [(None, GREY)],
+            spark=False,
+            mappings=status_map(("Failed / rejected", "No new data", "New challenger")),
+            no_value="Never run",
+        ),
+        kpi(
+            "Last retrain at",
+            (16, y + 5, 4, 5),
+            ops_time("retrain"),
+            "dateTimeFromNow",
+            "",
+            [(None, NAVY)],
+            spark=False,
+            no_value="Never run",
+        ),
+        kpi(
+            "Last auto-deploy",
+            (20, y, 4, 5),
+            ops_status("deploy"),
+            "none",
+            "",
+            [(None, GREY)],
+            spark=False,
+            mappings=status_map(("Rolled back", "Up to date", "Deployed")),
+            no_value="Agent not run",
+        ),
+        kpi(
+            "Last deploy check at",
+            (20, y + 5, 4, 5),
+            ops_time("deploy"),
+            "dateTimeFromNow",
+            "",
+            [(None, NAVY)],
+            spark=False,
+            no_value="Agent not run",
+        ),
+    ]
+
+
 RISK = [by_name("low", GOOD), by_name("medium", WARN), by_name("high", BAD)]
 ROUTES = [
     by_name(r, c)
@@ -624,6 +751,8 @@ def build() -> dict:
             spark=False,
         )
     )
+    p.append(row("Drift & automation", 57))
+    p += drift_panels(58)
 
     return {
         "id": None,
@@ -761,6 +890,15 @@ forecast of lost revenue.</li>
 <li><b>Recommended actions</b> are suggestions for staff. Their effect on retention has not been \
 measured yet.</li>
 </ul></div>"""
+
+
+DRIFT_TEXT = f"""<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;\
+line-height:1.55">
+The model is only as good as its match with today's customers. This card compares the last 15 \
+minutes of scored customers with the data the model was trained on (contract, tenure, charges, \
+services). <b style="color:{BAD}">Different</b> means the risk numbers above may be off: the data \
+team retrains and reviews the model before it is trusted again. It does not measure accuracy \
+directly: we only learn who actually left later.</div>"""
 
 
 def build_executive() -> dict:
@@ -1061,6 +1199,39 @@ def build_executive() -> dict:
             (16, y, 8, 6),
             [],
             options={"mode": "html", "content": LIMITS},
+        ),
+    ]
+    p.append(row("Are today's customers like the ones the model learned from?", 44))
+    p += [
+        kpi(
+            "Customer mix vs training data",
+            (0, 45, 8, 5),
+            'max(churn:feature_psi:15m{feature!="_score"})',
+            "none",
+            "",
+            PSI_STEPS,
+            spark=False,
+            mappings=[
+                {
+                    "type": "range",
+                    "options": {"from": lo, "to": hi, "result": {"text": text, "index": i}},
+                }
+                for i, (lo, hi, text) in enumerate(
+                    (
+                        (0, 0.1, "Similar to training"),
+                        (0.1, 0.2, "Some change - watch"),
+                        (0.2, 1000, "Different - review model"),
+                    )
+                )
+            ],
+            no_value="Not enough recent traffic",
+        ),
+        panel(
+            "text",
+            "What this means",
+            (8, 45, 16, 5),
+            [],
+            options={"mode": "html", "content": DRIFT_TEXT},
         ),
     ]
 

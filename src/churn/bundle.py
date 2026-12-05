@@ -15,6 +15,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 
 from churn.config import lib_versions, load_schema
+from churn.drift import REFERENCE_FILE, load_reference
 from churn.evaluate import apply_platt
 from churn.features import CATEGORICAL, FEATURE_VERSION, MODEL_COLUMNS, RAW_COLUMNS, to_model_frame
 
@@ -45,6 +46,7 @@ class Bundle:
     metadata: dict
     background: np.ndarray
     version: str
+    reference: dict | None = None  # drift profile (reference.json); None for older bundles
 
 
 def model_filename(model_type: str) -> str:
@@ -85,7 +87,13 @@ def load_model(model_dir: Path, model_type: str, input_dim: int, arch: dict | No
 
 
 def save_bundle(
-    out_dir: Path, preprocessor, model, model_type: str, metadata: dict, background: np.ndarray
+    out_dir: Path,
+    preprocessor,
+    model,
+    model_type: str,
+    metadata: dict,
+    background: np.ndarray,
+    reference: dict | None = None,
 ) -> Path:
     missing = REQUIRED_KEYS - set(metadata)
     if missing:
@@ -98,6 +106,8 @@ def save_bundle(
         save_model(tmp, model, model_type)
         np.save(tmp / "background.npy", np.asarray(background, dtype=np.float32))
         (tmp / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        if reference is not None:
+            (tmp / REFERENCE_FILE).write_text(json.dumps(reference, indent=2) + "\n")
         # mkdtemp creates the directory 0700; the serving container runs as another user
         # (uid 1000) and mounts the bundle read-only, so make it readable by everyone.
         for path in [tmp, *tmp.rglob("*")]:
@@ -168,7 +178,15 @@ def load_bundle(model_dir: Path, schema: dict | None = None) -> Bundle:
         if current.get(lib) and ver and current[lib] != ver:
             log.warning("bundle built with %s %s, running %s", lib, ver, current[lib])
 
-    bundle = Bundle(pre, model, model_type, meta, background.astype(np.float32), meta["version"])
+    bundle = Bundle(
+        pre,
+        model,
+        model_type,
+        meta,
+        background.astype(np.float32),
+        meta["version"],
+        load_reference(model_dir),
+    )
     golden = meta["golden"]
     if len(golden) != 5:
         raise BundleError(f"expected 5 golden rows, found {len(golden)}")

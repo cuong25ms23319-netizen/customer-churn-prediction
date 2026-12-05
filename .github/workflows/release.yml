@@ -3,6 +3,8 @@ name: release
 on:
   push:
     branches: [main]
+    # Merging a deploy PR changes only the desired state: no new image, no new deploy PR (no loop).
+    paths-ignore: [deploy/production.env, docs/RELEASES.md]
 
 jobs:
   ci:
@@ -44,3 +46,36 @@ jobs:
             ghcr.io/${{ steps.owner.outputs.name }}/churn-api:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # GitOps hand-off: propose deploying this image by PR. The host's deploy agent applies the merge.
+  # Opt in with the repository variable AUTO_DEPLOY_PR=true and allow Actions to create pull
+  # requests (Settings > Actions > General). PRs opened with GITHUB_TOKEN do not trigger CI;
+  # the image was already tested by the ci job above.
+  propose-deploy:
+    needs: publish
+    if: vars.AUTO_DEPLOY_PR == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open deploy PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          short="${GITHUB_SHA::12}"
+          branch="deploy/${short}"
+          sed -i "s|^IMAGE_REPO=.*|IMAGE_REPO=ghcr.io/${owner}/churn-api|" deploy/production.env
+          sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=${GITHUB_SHA}|" deploy/production.env
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Deploy ${short} to production"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Deploy ${short} to production" \
+            --body "Image \`ghcr.io/${owner}/churn-api:${GITHUB_SHA}\` passed CI and was published. Merging this PR deploys it: the deploy agent on the host applies \`deploy/production.env\` within 5 minutes and rolls back automatically if the smoke test fails."

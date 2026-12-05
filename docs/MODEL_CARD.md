@@ -69,5 +69,7 @@ describe the model, not causes.
 ## Limitations
 
 Snapshot data, not a 30-day forecast; one validation split and in-sample calibration Brier;
-duplicate feature rows across splits; retention suggestions are unproven hypotheses; no monitoring
-of data drift.
+duplicate feature rows across splits; retention suggestions are unproven hypotheses. Input and score drift
+are monitored against the training reference (PSI, alert above 0.2); accuracy after deployment is
+not, because outcomes are not fed back. Retrained models pass a gate (AP, senior FPR gap, golden
+rows) and are promoted by a person.

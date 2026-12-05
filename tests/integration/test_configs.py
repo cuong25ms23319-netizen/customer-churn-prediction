@@ -15,13 +15,28 @@ def test_prometheus_and_alerts():
     prom = _yaml("monitoring/prometheus/prometheus.yml")
     assert prom["global"] == {"scrape_interval": "15s", "evaluation_interval": "15s"}
     assert prom["rule_files"] == ["/etc/prometheus/alerts.yml"]
-    job = prom["scrape_configs"][0]
-    assert job["job_name"] == "churn-api" and job["static_configs"][0]["targets"] == ["api:8000"]
+    jobs = {j["job_name"]: j["static_configs"][0]["targets"] for j in prom["scrape_configs"]}
+    assert jobs == {"churn-api": ["api:8000"], "churn-ops": ["ops-exporter:9101"]}
     alerts = _yaml("monitoring/prometheus/alerts.yml")
-    rules = {r["alert"]: r for g in alerts["groups"] for r in g["rules"]}
-    assert set(rules) == {"ApiDown", "HighErrorRate"}
-    assert all(r["for"] == "1m" for r in rules.values())
+    all_rules = [r for g in alerts["groups"] for r in g["rules"]]
+    rules = {r["alert"]: r for r in all_rules if "alert" in r}
+    records = {r["record"] for r in all_rules if "record" in r}
+    assert set(rules) == {
+        "ApiDown",
+        "HighErrorRate",
+        "FeatureDrift",
+        "ScoreDrift",
+        "RetrainFailed",
+        "DeployFailed",
+    }
+    assert rules["ApiDown"]["for"] == rules["HighErrorRate"]["for"] == "1m"
     assert "/predict|/explain" in rules["HighErrorRate"]["expr"]
+    assert "churn:feature_psi:15m" in records
+    assert "churn:feature_psi:15m" in rules["FeatureDrift"]["expr"]
+    # the PSI rule refuses to report on low traffic (no traffic must not look like drift)
+    psi = next(r for r in all_rules if r.get("record") == "churn:feature_psi:15m")
+    assert "churn:drift_volume:15m >= 100" in psi["expr"]
+    assert (MON / "prometheus/tests/drift_test.yml").is_file()
 
 
 def test_grafana_provisioning_and_dashboard():
@@ -38,12 +53,34 @@ def test_grafana_provisioning_and_dashboard():
             assert target["datasource"]["uid"] == "prometheus"
     titles = {p["title"] for p in dash["panels"]}
     assert {"Requests/s by route", "Model version", "Firing alerts"} <= titles
+    assert {"Most drifted fields (PSI, last 15 min)", "Last retrain", "Last auto-deploy"} <= titles
+
+
+def test_deploy_desired_state():
+    text = (REPO_ROOT / "deploy/production.env").read_text()
+    keys = dict(line.split("=", 1) for line in text.splitlines() if line and line[0] != "#")
+    assert set(keys) == {"IMAGE_REPO", "IMAGE_TAG", "MODEL_ALIAS"}
+    assert keys["MODEL_ALIAS"] in {"champion", "challenger"}
+    release = _yaml(".github/workflows/release.yml")
+    push = release[True]["push"]  # PyYAML reads the "on" key as True
+    assert "deploy/production.env" in push["paths-ignore"]  # a merged deploy PR must not loop
+    assert release["jobs"]["propose-deploy"]["needs"] == "publish"
 
 
 def test_compose():
     compose = _yaml("docker-compose.yml")
     services = compose["services"]
-    assert set(services) == {"api", "mlflow", "prometheus", "grafana", "trainer"}
+    assert set(services) == {
+        "api",
+        "mlflow",
+        "prometheus",
+        "grafana",
+        "trainer",
+        "retrainer",
+        "ops-exporter",
+    }
+    assert services["retrainer"]["profiles"] == ["ops"]
+    assert "./ops/status:/app/ops/status:ro" in services["ops-exporter"]["volumes"]
     assert "5001:5000" in services["mlflow"]["ports"]
     for name, svc in services.items():
         deps = svc.get("depends_on", [])

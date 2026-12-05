@@ -84,14 +84,46 @@ services:
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MODELS_ROOT: /models
+      GIT_PYTHON_REFRESH: quiet  # no git in the image; the bundle records GIT_SHA instead
     volumes:
       - ./models:/models
       - ./data:/app/data
       - ./reports:/app/reports
       - ./splits:/app/splits
+      - ./ops/status:/app/ops/status
     depends_on:
       mlflow:
         condition: service_healthy
+
+  # Weekly retrain (Monday 02:00 UTC): no-op without new files in data/incoming/; a passing model
+  # becomes the registry "challenger", never the champion. Start with: make retrainer
+  retrainer:
+    <<: *app
+    profiles: ["ops"]
+    command: ["python", "-m", "churn.retrain", "schedule"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODELS_ROOT: /models
+      GIT_PYTHON_REFRESH: quiet  # no git in the image; the bundle records GIT_SHA instead
+      RETRAIN_INTERVAL_SECONDS: ${RETRAIN_INTERVAL_SECONDS:-0}
+    volumes:
+      - ./models:/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./splits:/app/splits
+      - ./ops/status:/app/ops/status
+    restart: unless-stopped
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  # Exposes ops/status/*.json (retrain and deploy results) to Prometheus.
+  ops-exporter:
+    <<: *app
+    command: ["python", "-m", "churn.ops_status", "serve", "--port", "9101"]
+    volumes:
+      - ./ops/status:/app/ops/status:ro
+    restart: unless-stopped
 
 volumes:
   mlflow-data:

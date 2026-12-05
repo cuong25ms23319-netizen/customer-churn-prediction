@@ -41,7 +41,7 @@
   ],
   "panels": [
     {
-      "id": 29,
+      "id": 37,
       "type": "text",
       "title": "",
       "description": "",
@@ -67,7 +67,7 @@
       "transparent": true
     },
     {
-      "id": 30,
+      "id": 38,
       "type": "row",
       "title": "At a glance",
       "collapsed": false,
@@ -85,7 +85,7 @@
       "panels": []
     },
     {
-      "id": 31,
+      "id": 39,
       "type": "stat",
       "title": "Customers scored",
       "description": "",
@@ -153,7 +153,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 40,
       "type": "stat",
       "title": "High-risk customers",
       "description": "",
@@ -221,7 +221,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 41,
       "type": "stat",
       "title": "High-risk share",
       "description": "",
@@ -289,7 +289,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 42,
       "type": "stat",
       "title": "Monthly revenue at risk",
       "description": "",
@@ -357,7 +357,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 43,
       "type": "stat",
       "title": "Revenue at risk share",
       "description": "",
@@ -425,7 +425,7 @@
       }
     },
     {
-      "id": 36,
+      "id": 44,
       "type": "stat",
       "title": "System health",
       "description": "",
@@ -512,7 +512,7 @@
       }
     },
     {
-      "id": 37,
+      "id": 45,
       "type": "row",
       "title": "Where is the risk",
       "collapsed": false,
@@ -530,7 +530,7 @@
       "panels": []
     },
     {
-      "id": 38,
+      "id": 46,
       "type": "bargauge",
       "title": "High-risk customers by contract",
       "description": "Number of high-risk customers per contract type.",
@@ -636,7 +636,7 @@
       }
     },
     {
-      "id": 39,
+      "id": 47,
       "type": "bargauge",
       "title": "High-risk share by customer tenure",
       "description": "Share of customers in each tenure band that are high risk.",
@@ -697,7 +697,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 48,
       "type": "piechart",
       "title": "Monthly revenue at risk by contract",
       "description": "Monthly charges of high-risk customers, split by contract type.",
@@ -807,7 +807,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 49,
       "type": "row",
       "title": "What the care team should do",
       "collapsed": false,
@@ -825,7 +825,7 @@
       "panels": []
     },
     {
-      "id": 42,
+      "id": 50,
       "type": "bargauge",
       "title": "Recommended actions (high and medium risk)",
       "description": "How many customers each suggested action applies to.",
@@ -885,7 +885,7 @@
       }
     },
     {
-      "id": 43,
+      "id": 51,
       "type": "table",
       "title": "High-risk customers by segment",
       "description": "Where to focus: high-risk customers per contract type and tenure band.",
@@ -980,7 +980,7 @@
       ]
     },
     {
-      "id": 44,
+      "id": 52,
       "type": "row",
       "title": "Trend",
       "collapsed": false,
@@ -998,7 +998,7 @@
       "panels": []
     },
     {
-      "id": 45,
+      "id": 53,
       "type": "timeseries",
       "title": "High-risk share over time",
       "description": "Share of scored customers that are high risk.",
@@ -1069,7 +1069,7 @@
       "interval": "5m"
     },
     {
-      "id": 46,
+      "id": 54,
       "type": "timeseries",
       "title": "Monthly revenue scored, by risk level",
       "description": "Monthly charges of scored customers per interval.",
@@ -1183,7 +1183,7 @@
       "interval": "5m"
     },
     {
-      "id": 47,
+      "id": 55,
       "type": "row",
       "title": "Can we trust the numbers?",
       "collapsed": false,
@@ -1201,7 +1201,7 @@
       "panels": []
     },
     {
-      "id": 48,
+      "id": 56,
       "type": "stat",
       "title": "Model in service",
       "description": "",
@@ -1272,7 +1272,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 57,
       "type": "gauge",
       "title": "Ranking quality (AP)",
       "description": "Average precision on validation. Target 0.60; random ranking scores 0.27.",
@@ -1337,7 +1337,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 58,
       "type": "stat",
       "title": "Churners caught (recall)",
       "description": "",
@@ -1409,7 +1409,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 59,
       "type": "stat",
       "title": "Top-10% lift",
       "description": "",
@@ -1481,7 +1481,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 60,
       "type": "text",
       "title": "Known issues and limits",
       "description": "",
@@ -1503,6 +1503,160 @@
       "options": {
         "mode": "html",
         "content": "<div style=\"font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;line-height:1.55\">\n<ul style=\"margin:0;padding-left:18px\">\n<li><b style=\"color:#D64554\">Fairness:</b> at the same threshold, senior customers who would stay are flagged as high risk more often (false-positive rate +19 points on validation). Review before making offers to this group.</li>\n<li><b>Accuracy shown is from validation.</b> The one-time final test result is due in week 4.</li>\n<li><b>Data:</b> the public IBM telco sample, one snapshot, not live billing data.</li>\n<li><b>Revenue at risk</b> = monthly charges of high-risk customers. It is exposure, not a forecast of lost revenue.</li>\n<li><b>Recommended actions</b> are suggestions for staff. Their effect on retention has not been measured yet.</li>\n</ul></div>"
+      }
+    },
+    {
+      "id": 61,
+      "type": "row",
+      "title": "Are today's customers like the ones the model learned from?",
+      "collapsed": false,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 1
+      },
+      "targets": [],
+      "panels": []
+    },
+    {
+      "id": 62,
+      "type": "stat",
+      "title": "Customer mix vs training data",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(churn:feature_psi:15m{feature!=\"_score\"})",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#1AAB40"
+              },
+              {
+                "value": 0.1,
+                "color": "#D9B300"
+              },
+              {
+                "value": 0.2,
+                "color": "#D64554"
+              }
+            ]
+          },
+          "noValue": "Not enough recent traffic",
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0,
+                "to": 0.1,
+                "result": {
+                  "text": "Similar to training",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.1,
+                "to": 0.2,
+                "result": {
+                  "text": "Some change - watch",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.2,
+                "to": 1000,
+                "result": {
+                  "text": "Different - review model",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 63,
+      "type": "text",
+      "title": "What this means",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 45,
+        "w": 16,
+        "h": 5
+      },
+      "targets": [],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;line-height:1.55\">\nThe model is only as good as its match with today's customers. This card compares the last 15 minutes of scored customers with the data the model was trained on (contract, tenure, charges, services). <b style=\"color:#D64554\">Different</b> means the risk numbers above may be off: the data team retrains and reviews the model before it is trusted again. It does not measure accuracy directly: we only learn who actually left later.</div>"
       }
     }
   ]

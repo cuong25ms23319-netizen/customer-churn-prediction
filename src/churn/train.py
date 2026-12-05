@@ -422,6 +422,7 @@ def train_and_package(
     keep_candidates: bool = False,
 ) -> TrainOutput:
     from churn.bundle import Bundle, predict_proba, save_bundle
+    from churn.drift import build_reference
 
     out_dir = Path(models_root) / version
     if out_dir.exists() and not force:
@@ -483,7 +484,8 @@ def train_and_package(
     metadata["golden"] = [
         {"input": g, "churn_score": float(s)} for g, s in zip(golden_inputs, scores, strict=True)
     ]
-    path = save_bundle(out_dir, pre, champ.model, champ.model_type, metadata, background)
+    reference = build_reference(train_df, p_val, schema)
+    path = save_bundle(out_dir, pre, champ.model, champ.model_type, metadata, background, reference)
     if keep_candidates:
         _write_candidates(path, results, cfg)
     return TrainOutput(path, pre, results, champ_id, metadata)
@@ -761,6 +763,11 @@ def main(argv: list[str] | None = None) -> int:
 
         with mlflow.start_run(run_id=run_id):
             mlflow.log_artifacts(str(out.path), artifact_path="bundle")
+        from churn import registry
+
+        mv = registry.register(out.path, run_id)
+        registry.set_alias("challenger", mv.version, f"trained {args.version}")
+        print(f"registered {registry.MODEL_NAME} version {mv.version} as challenger")
     if args.model == "auto":
         write_reports(out, train_df, val_df, cfg, schema, Path(args.reports_dir))
 

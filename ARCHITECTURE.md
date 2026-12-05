@@ -9,8 +9,13 @@ flowchart LR
     mlflow["mlflow :5000<br/>(host 5001)<br/>sqlite + artifacts"]
     api["api :8000<br/>FastAPI + uvicorn (1 worker)"]
     prom["prometheus :9090<br/>scrape 15s, alerts.yml"]
-    graf["grafana :3000<br/>dashboard churn-api"]
+    graf["grafana :3000<br/>churn-api + churn-executive"]
+    retrainer["retrainer (profile ops)<br/>weekly, gated"]
+    opsx["ops-exporter :9101<br/>ops/status/*.json"]
   end
+  incoming[("data/incoming/*.csv")]
+  agent(["deploy agent (host cron)<br/>scripts/deploy_agent.sh"])
+  git[("deploy/production.env<br/>on origin/main")]
   data[("data/raw/telco.csv<br/>+ data/manifest.json")]
   models[("models/&lt;version&gt;/<br/>bundle (volume)")]
   reports[("reports/ + splits/")]
@@ -24,6 +29,13 @@ flowchart LR
   client -->|POST /predict, /explain| api
   prom -->|GET /metrics| api
   graf -->|PromQL, ALERTS| prom
+  incoming --> retrainer
+  retrainer -->|challenger alias| mlflow
+  retrainer -->|writes bundle| models
+  git --> agent
+  agent -->|resolve champion, fetch + golden check| mlflow
+  agent -->|.env, recreate api, smoke, rollback| api
+  prom -->|GET /metrics| opsx
 ```
 
 ## `/predict` sequence
@@ -51,7 +63,10 @@ sequenceDiagram
 
 | Decision | Chosen | Alternative | Why |
 | --- | --- | --- | --- |
-| Model store | Versioned directories `models/<version>` mounted read-only | MLflow model registry | One file contract, testable offline; MLflow keeps lineage only |
+| Model store | Versioned directories `models/<version>` mounted read-only, registered in the MLflow registry (aliases `champion`, `challenger`) | Serving straight from the registry | One file contract, testable offline; the registry holds versions, aliases and audit tags; the API never needs MLflow up |
+| Drift | Reference bins in the bundle, counters in the API, PSI as a Prometheus recording rule | Evidently / batch job | No new service; the alert and the dashboard use the same numbers; unit-tested with promtool |
+| Retrain | Weekly job, no-op without new data, quality gate, human promotion | Auto-promote | A model that changes who the care team calls needs a person to sign off |
+| Deploy | Pull agent on the host reads desired state from git | Self-hosted runner, push over SSH | No inbound access; a public repo cannot run code on the host |
 | Serving | One container, one uvicorn worker, plain `def` handlers | Gunicorn multi-worker | Prometheus client without multiprocess mode; SHAP does not block `/metrics` |
 | Calibration | Platt on validation logits, mandatory | Isotonic, `CalibratedClassifierCV` | Two parameters, monotone, works for every model type |
 | Explanations | SHAP on the raw logit, scaled by Platt `a` | Probability-scale SHAP | Contributions add up to `logit(churn_score)` |
@@ -80,7 +95,12 @@ mismatch only logs a warning.
   `models/<v>/metadata.json`, rewrites `.env`, recreates `api` with `--wait`, asserts `/ready`
   reports `<v>` and appends a row to `docs/RELEASES.md`.
 - `.env` is the release manifest (untracked); `.env.example` is the template.
-- `deploy.yml` is a rehearsal on a hosted runner. Production deploy is manual.
+- Desired production state is `deploy/production.env` (`IMAGE_REPO`, `IMAGE_TAG`, `MODEL_ALIAS`)
+  in git. `scripts/deploy_agent.sh` on the host applies `origin/main` (cron, every 5 min): resolves
+  the alias in the registry, fetches and verifies the bundle, rewrites `.env`, recreates `api`,
+  checks `/ready` and the smoke test, restores the previous `.env` on any failure, and logs to
+  `docs/RELEASES.md`. `make switch` stays available for manual switches.
+- `deploy.yml` is a rehearsal on a hosted runner (environment `production`).
 
 ## Limitations
 
@@ -90,6 +110,6 @@ mismatch only logs a warning.
 - 1m alert windows are demo values (5m in production).
 - One container: a model switch has a few seconds of downtime.
 - No auth/TLS, no cross-field request validation.
-- Deploy is manual; `deploy.yml` is a rehearsal.
+- Automatic deploy covers one host; drift covers inputs and scores, not accuracy.
 - Bundles are reproducible only inside the trainer image.
 - Retention suggestions are unproven hypotheses.

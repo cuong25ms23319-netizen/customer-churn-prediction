@@ -18,6 +18,8 @@ permissions:
 jobs:
   rehearsal:
     runs-on: ubuntu-24.04
+    # Add required reviewers to this environment (Settings > Environments) to gate the run.
+    environment: production
     timeout-minutes: 20
     env:
       MODEL_VERSION: ${{ inputs.model_version }}

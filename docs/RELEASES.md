@@ -8,3 +8,6 @@ One row per model switch, appended by `make switch VERSION=...` (`scripts/switch
 | 2026-12-01T00:55Z | local | v2 | mlp | 0.6608 | cuong | promote-mlp-v2 |
 | 2026-12-01T00:56Z | local | v1 | xgb | 0.6683 | cuong | rollback-to-v1 |
 | 2026-12-01T01:01Z | local | v1 | xgb | 0.6683 | cuong | alert-drill-recovery |
+| 2026-12-05T11:45Z | local | v4 | xgb | 0.6783 | deploy-agent | auto-deploy champion |
+| 2026-12-05T11:46Z | local | v4 | xgb | 0.6783 | deploy-agent | auto-rollback after failed deploy of does-not-exist / v4 |
+| 2026-12-05T11:48Z | local | v1 | xgb | 0.6683 | deploy-agent | auto-deploy champion |

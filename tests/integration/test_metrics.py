@@ -122,3 +122,46 @@ def test_business_series_preinitialised(make_client):
         and s.labels["model_version"] == "test-fixture-xgb"
     ]
     assert len(seg) == 27  # 3 risk levels x 3 contracts x 3 tenure bands
+
+
+def test_drift_bins_counted_against_reference(make_client, example):
+    from churn.drift import bin_row
+
+    with make_client("test-fixture-xgb") as c:
+        ref = c.app.state.bundle.reference
+        before = _samples(c.get("/metrics").text)
+        score = c.post("/predict", json=example).json()["churn_score"]
+        after = _samples(c.get("/metrics").text)
+
+    def value(samples, feature, bin_):
+        return next(
+            (
+                s.value
+                for s in samples
+                if s.name == "churn_feature_bin_total"
+                and s.labels["feature"] == feature
+                and s.labels["bin"] == bin_
+                and s.labels["model_version"] == "test-fixture-xgb"
+            ),
+            0.0,
+        )
+
+    bins = bin_row(example, score, ref)
+    for feature in ("Contract", "tenure", "_score"):
+        assert value(after, feature, bins[feature]) == value(before, feature, bins[feature]) + 1
+    refs = [s for s in after if s.name == "churn_feature_reference_share"]
+    assert {s.labels["feature"] for s in refs} == set(ref["features"])
+    contract = {s.labels["bin"]: s.value for s in refs if s.labels["feature"] == "Contract"}
+    assert abs(sum(contract.values()) - 1) < 1e-9
+    assert all("customerID" not in s.labels for s in after)
+
+
+def test_bundle_without_reference_serves_without_drift(make_client, models_root, tmp_path, example):
+    import shutil
+
+    root = tmp_path / "models"
+    shutil.copytree(models_root / "test-fixture-lr", root / "test-fixture-lr")
+    (root / "test-fixture-lr" / "reference.json").unlink()
+    with make_client("test-fixture-lr", root) as c:
+        assert c.app.state.bundle.reference is None
+        assert c.post("/predict", json=example).status_code == 200

@@ -19,3 +19,54 @@ groups:
         for: 1m
         labels: {severity: warning}
         annotations: {summary: 5xx ratio on /predict and /explain above 1% over 1m}
+
+  # Drift: live shares of each input bin vs the training reference of the served bundle (PSI).
+  # 15m window and 100-request floor are demo values; use 1h+ and a higher floor in production.
+  # Without labels after serving this measures input and score drift, not accuracy.
+  - name: churn-drift
+    rules:
+      - record: churn:drift_volume:15m
+        expr: sum by (model_version) (increase(churn_feature_bin_total{job="churn-api",feature="_score"}[15m]))
+      - record: churn:feature_bin_share:15m
+        expr: |
+          sum by (feature, bin, model_version) (increase(churn_feature_bin_total{job="churn-api"}[15m]))
+          / on (feature, model_version) group_left
+          clamp_min(sum by (feature, model_version) (increase(churn_feature_bin_total{job="churn-api"}[15m])), 1)
+      - record: churn:feature_reference_share
+        expr: sum by (feature, bin, model_version) (churn_feature_reference_share{job="churn-api"})
+      - record: churn:feature_psi:15m
+        expr: |
+          (
+            sum by (feature, model_version) (
+              (clamp_min(churn:feature_bin_share:15m, 0.0001) - clamp_min(churn:feature_reference_share, 0.0001))
+              * ln(clamp_min(churn:feature_bin_share:15m, 0.0001) / clamp_min(churn:feature_reference_share, 0.0001))
+            )
+          )
+          and on (model_version) (churn:drift_volume:15m >= 100)
+      - alert: FeatureDrift
+        expr: max by (model_version) (churn:feature_psi:15m{feature!="_score"}) > 0.2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Input data has drifted from the training data (max PSI {{ $value | printf "%.2f" }} > 0.2)
+          runbook: Check the Drift panel for which fields moved; if real, add the new data to data/incoming/ and run make retrain
+      - alert: ScoreDrift
+        expr: churn:feature_psi:15m{feature="_score"} > 0.2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Churn score distribution has shifted from validation (PSI {{ $value | printf "%.2f" }} > 0.2)
+
+  # Retrain and deploy automation report through ops-exporter (status 1 ok, 0 no-op, -1 failed).
+  - name: churn-ops
+    rules:
+      - alert: RetrainFailed
+        expr: churn_ops_last_status{job="churn-ops",task="retrain"} < 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Last scheduled retrain failed or was rejected by the quality gate: {{ $labels.detail }}"}
+      - alert: DeployFailed
+        expr: churn_ops_last_status{job="churn-ops",task="deploy"} < 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Last automatic deploy failed and was rolled back: {{ $labels.detail }}"}

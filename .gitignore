@@ -12,3 +12,9 @@ __pycache__/
 .coverage
 htmlcov/
 .venv/
+
+# automation state (local)
+ops/status/
+data/incoming/
+.env.prev
+.deploy.lock/

@@ -9,7 +9,8 @@ GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
 .PHONY: setup data lint test test-real fixture train-local train evaluate-test build up down \
-	smoke load demo-warmup switch promcheck freeze
+	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model \
+	drift-backfill drift-demo retrain retrainer deploy-once
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -48,8 +49,11 @@ evaluate-test:
 build:
 	docker compose build api
 
-up: build
-	docker compose up -d --wait api mlflow prometheus grafana
+up: build ops-dirs
+	docker compose up -d --wait api mlflow prometheus grafana ops-exporter
+
+ops-dirs:
+	mkdir -p ops/status data/incoming
 
 down:
 	docker compose down
@@ -70,6 +74,45 @@ promcheck:
 	docker compose --env-file .env.example config -q
 	docker run --rm -v "$(PWD)/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool $(PROM_IMAGE) check config /etc/prometheus/prometheus.yml
 	$(BIN)/python -m json.tool monitoring/grafana/dashboards/churn-api.json > /dev/null
+	$(MAKE) promtest
+
+promtest:
+	docker run --rm -v "$(PWD)/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool $(PROM_IMAGE) test rules /etc/prometheus/tests/drift_test.yml
 
 freeze:
 	docker compose run --rm --no-deps api pip freeze > constraints.txt
+
+# ---- model registry (MLflow) ------------------------------------------------------------------
+TRAINER := docker compose --profile train run --rm trainer
+
+registry:
+	$(TRAINER) python -m churn.registry list
+
+register: VERSION ?= v1
+register:
+	$(TRAINER) python -m churn.registry register --version $(VERSION) $(if $(ALIAS),--alias $(ALIAS))
+
+# make promote MV=2 REASON="beats v1 on AP"   (MV = registry version number)
+promote:
+	$(TRAINER) python -m churn.registry promote --model-version $(MV) --alias $(or $(ALIAS),champion) --reason "$(REASON)"
+
+fetch-model:
+	$(TRAINER) python -m churn.registry fetch --alias $(or $(ALIAS),champion)
+
+# ---- drift ------------------------------------------------------------------------------------
+drift-backfill: VERSION ?= v1
+drift-backfill:
+	$(TRAINER) python -m churn.drift backfill --version $(VERSION)
+
+drift-demo:
+	$(BIN)/python scripts/drift_traffic.py --mode $(or $(MODE),drift) --n $(or $(N),600)
+
+# ---- retrain and deploy automation ------------------------------------------------------------
+retrain: ops-dirs
+	$(TRAINER) python -m churn.retrain run $(if $(FORCE),--force)
+
+retrainer: ops-dirs
+	docker compose --profile ops up -d retrainer
+
+deploy-once: ops-dirs
+	bash scripts/deploy_agent.sh
