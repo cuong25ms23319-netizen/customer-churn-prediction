@@ -881,9 +881,10 @@ LIMITS = f"""<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size
 line-height:1.55">
 <ul style="margin:0;padding-left:18px">
 <li><b style="color:{BAD}">Fairness:</b> at the same threshold, senior customers who would stay \
-are flagged as high risk more often (false-positive rate +19 points on validation). Review \
+are flagged as high risk more often (false-positive rate +16 points on held-out data). Review \
 before making offers to this group.</li>
-<li><b>Accuracy shown is from validation.</b> The one-time final test result is due in week 4.</li>
+<li><b>Accuracy:</b> cards show validation numbers; the one-time final test confirmed them \
+(AP 0.66, top-10% lift 3.0, all targets met).</li>
 <li><b>Data:</b> the public IBM telco sample, one snapshot, not live billing data.</li>
 <li><b>Revenue at risk</b> = monthly charges of high-risk customers. It is exposure, not a \
 forecast of lost revenue.</li>

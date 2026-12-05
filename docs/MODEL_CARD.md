@@ -1,10 +1,10 @@
-# Model card — telco churn classifier (draft)
+# Model card — telco churn classifier
 
-Status: **draft**. Validation numbers below come from the official `v1` run,
+Status: **final for v1** (test set evaluated once on 2026-12-05). Validation numbers below come from the official `v1` run,
 `make train VERSION=v1` in the trainer container (2026-12-01, Linux arm64, logged to MLflow).
 An earlier macOS development run gave XGBoost val AP 0.649 instead of 0.668: XGBoost results differ
-between platforms, so always quote the container run. **Test-set numbers are TBD**: the test split is evaluated
-once, after a human review of the validation numbers (`make evaluate-test`).
+between platforms, so always quote the container run. Test-set numbers come from the single
+`make evaluate-test VERSION=v1` run (`reports/test_metrics.json`).
 
 ## Intended use
 
@@ -47,17 +47,38 @@ Feature ablation: no measurable AP gain from the engineered features (LR ΔAP -0
 
 ## Test results
 
-TBD — filled once from `reports/test_metrics.json` after `make evaluate-test`. Targets (met = test
-point estimate meets the target, CI always printed): Brier <= 0.145, Brier skill >= 0.25,
-lift@10% >= 2.5. Missed targets are reported as missed.
+Test split, n = 1057, evaluated once (2026-12-05). Point estimate [95% bootstrap CI]; thresholds
+and calibration fitted on validation and frozen. Columns other than AP are seed 42 for the MLPs.
+
+| Exp | Model | AP | ROC-AUC | Brier | Precision | Recall | F1 | Lift@10% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| E00 | prior | 0.265 [0.238, 0.293] | 0.500 | 0.195 | n/a | n/a | n/a | 1.14 |
+| E01 | LR | 0.649 [0.587, 0.703] | 0.832 [0.805, 0.857] | 0.140 | 0.545 | 0.707 | 0.616 | 2.92 |
+| **E02** | **XGBoost (v1)** | **0.659 [0.601, 0.714]** | **0.837 [0.811, 0.860]** | **0.139** | **0.528** | **0.736** | **0.615** | **2.96** |
+| E03 | MLP | 0.650 [0.592, 0.703] | 0.834 [0.808, 0.859] | 0.140 | 0.539 | 0.696 | 0.607 | 2.74 |
+| E04 | MLP + pos_weight | 0.652 [0.593, 0.705] | 0.831 [0.805, 0.856] | 0.140 | 0.549 | 0.721 | 0.623 | 2.81 |
+
+Targets for the champion (met = point estimate meets the target):
+
+| Target | Test value | 95% CI | Met |
+| --- | --- | --- | --- |
+| Brier <= 0.145 | 0.139 | [0.127, 0.150] | yes |
+| Brier skill >= 0.25 | 0.288 | [0.232, 0.339] | yes |
+| Lift@10% >= 2.5 | 2.96 | [2.61, 3.30] | yes |
+
+Reading: test AP is 0.009 below validation AP, inside the noise of the CI. Recall at the frozen
+threshold is 0.736 (validation 0.768), still above the 0.70 the threshold rule asked for. The four
+experiments' test CIs overlap; the test set confirms the champion is useful, not that it beats LR
+or the MLPs. The upper Brier CI (0.150) crosses the 0.145 target.
 
 ## Fairness
 
 Validation, exploratory (`reports/fairness_val.md`, v1 run): gender TPR / FPR gaps are
 inconclusive (CIs contain 0). SeniorCitizen FPR gap +0.19 [+0.09, +0.29] is **flagged**: senior
 customers who do not churn are flagged more often at the global threshold. The pooled
-validation + test table is produced once with the test run (`reports/fairness_test.md`); it is
-report-only and does not change the model.
+validation + test table (`reports/fairness_test.md`, n = 2113) confirms it: SeniorCitizen FPR gap
+**+0.16 [+0.09, +0.23], flagged**; selection-rate gap +0.22. Gender gaps stay inconclusive. The
+table is report-only and does not change the model; review offers to senior customers by hand.
 
 ## Explanations
 

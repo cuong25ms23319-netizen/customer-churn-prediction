@@ -55,21 +55,29 @@ Validation split (n = 1056), official `v1` run (`make train VERSION=v1` in the t
 
 | Exp | Model | Val AP | Val ROC-AUC | Val F1 @ threshold | Lift@10% | Test AP (95% CI) |
 | --- | --- | --- | --- | --- | --- | --- |
-| E00 | prior baseline | 0.265 | 0.500 | n/a | 1.17 | TBD |
-| E01 | logistic regression | 0.641 | 0.839 | 0.628 | 2.63 | TBD |
-| E02 | XGBoost | 0.668 | 0.846 | 0.640 | 2.70 | TBD |
-| E03 | MLP (3 seeds) | 0.656 ± 0.011 | 0.839 | 0.633 | 2.81 | TBD |
-| E04 | MLP + pos_weight (3 seeds) | 0.650 ± 0.009 | 0.835 | 0.626 | 2.81 | TBD |
+| E00 | prior baseline | 0.265 | 0.500 | n/a | 1.17 | 0.265 [0.238, 0.293] |
+| E01 | logistic regression | 0.641 | 0.839 | 0.628 | 2.63 | 0.649 [0.587, 0.703] |
+| E02 | XGBoost | 0.668 | 0.846 | 0.640 | 2.70 | **0.659 [0.601, 0.714]** |
+| E03 | MLP (3 seeds) | 0.656 ± 0.011 | 0.839 | 0.633 | 2.81 | 0.650 [0.592, 0.703] |
+| E04 | MLP + pos_weight (3 seeds) | 0.650 ± 0.009 | 0.835 | 0.626 | 2.81 | 0.652 [0.593, 0.705] |
 
 Champion rule: best validation AP, simplest model within 0.01 → E02 XGBoost (`models/v1`),
 threshold 0.321. `models/v2` is the E03 MLP (val AP 0.661, seed 42), kept for the promote /
-rollback demo. Test numbers are filled once, after the human review, from
-`reports/test_metrics.json` (`make evaluate-test`). Details: [docs/MODEL_CARD.md](docs/MODEL_CARD.md),
-`reports/experiments.csv`, `reports/feature_ablation.md`, `reports/fairness_val.md`.
+rollback demo.
+
+Test split (n = 1057), evaluated once on 2026-12-05 (`make evaluate-test VERSION=v1`,
+`reports/test_metrics.json`, 95% bootstrap CIs). Champion E02 at threshold 0.321: ROC-AUC 0.837
+[0.811, 0.860], precision 0.528, recall 0.736, F1 0.615, lift@10% 2.96 [2.61, 3.30], Brier 0.139
+[0.127, 0.150]. All three targets are met: Brier <= 0.145, Brier skill 0.29 >= 0.25, lift@10%
+>= 2.5. Test AP (0.659) is close to validation AP (0.668); the CIs of all four experiments
+overlap, so the test set does not separate them. Fairness on validation + test pooled
+(`reports/fairness_test.md`): SeniorCitizen FPR gap +0.16 [+0.09, +0.23], flagged.
+Details: [docs/MODEL_CARD.md](docs/MODEL_CARD.md), `reports/experiments.csv`,
+`reports/feature_ablation.md`, `reports/fairness_val.md`, `reports/fairness_test.md`.
 
 ## Tests and coverage
 
-`make test` runs ~150 offline tests (unit, data, model, integration) on synthetic fixture bundles
+`make test` runs ~200 offline tests (unit, data, model, integration) on synthetic fixture bundles
 (`test-fixture-{lr,xgb,mlp}`) built by the real training code, with a 75% coverage gate over
 `src/churn` + `api` (currently about 93%). `make test-real` checks the real CSV (row counts, split
 sizes, preprocessor width). CI also runs a container smoke test and checks that the image contains
