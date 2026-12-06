@@ -30,7 +30,7 @@ def test_route_labels_and_series(make_client, example):
     samples = _samples(text)
     routes = {s.labels["route"] for s in samples if s.name == "http_requests_total"}
     assert "unmatched" in routes
-    assert routes <= {"/predict", "/explain", "/health", "/ready", "/docs", "unmatched"}
+    assert routes <= {"/predict", "/explain", "/health", "/ready", "/docs", "/ui", "unmatched"}
     assert "/metrics" not in routes
     assert re.search(r'http_requests_total\{.*route="/predict".*status="422".*\}', text)
     # Pre-initialised at startup, even though no /explain request was made (counters are

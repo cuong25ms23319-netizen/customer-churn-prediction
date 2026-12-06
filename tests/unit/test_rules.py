@@ -44,3 +44,27 @@ def test_risk_level_boundaries():
     assert risk_level(0.3, meta) == "medium"
     assert risk_level(0.5999, meta) == "medium"
     assert risk_level(0.6, meta) == "high"
+
+
+def _c(feature, shap):
+    return (feature, shap)
+
+
+def test_reason_picks_strongest_actionable_push():
+    contributions = [
+        _c("Contract", -1.2),
+        _c("Partner", 0.5),
+        _c("tenure", 0.4),
+        _c("Contract", 0.1),
+    ]
+    # Contract lowers risk, Partner is not actionable -> tenure
+    assert rules.action_from_reasons(contributions) == (rules.ONBOARDING, "tenure")
+
+
+def test_reason_none_when_nothing_actionable_raises_risk():
+    assert rules.action_from_reasons([_c("Partner", 0.3), _c("Contract", -0.5)]) is None
+
+
+def test_every_reason_maps_to_a_known_action():
+    known = {rules.LONGER_CONTRACT, rules.ONBOARDING, rules.TECH_SUPPORT, rules.BETTER_PLAN}
+    assert set(rules.REASON_ACTIONS.values()) <= known | {rules.AUTO_PAY}

@@ -21,11 +21,10 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | # | Action | Command | Expect | Backup |
 | --- | --- | --- | --- | --- |
 | 1 | Predict | Swagger `POST /predict` with the example | `risk_level`, `suggested_action` | `evidence/NN-predict.png` |
-| 2 | Explain | Swagger `POST /explain?top_k=5` | contributions sorted by abs(shap), residual ~0 | `evidence/NN-explain.png` |
+| 2 | Explain | Open http://localhost:8000/ui, click "Rủi ro cao" then "Thấp" | score, SHAP waterfall, suggested action; bars add up to the score | Swagger `POST /explain?top_k=5` |
 | 3 | Promote | `make switch VERSION=v2` | `/ready` shows v2; dashboard panel 6 shows v2 | `evidence/NN-switch-v2.png` |
 | 4 | Rollback | `make switch VERSION=v1` | `/ready` shows v1; row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
 | 5 | ApiDown | `docker compose stop api`, wait, `docker compose start api` | alert pending then firing, then resolved | `evidence/NN-apidown.png` |
-
 | 6 | Drift | `make drift-demo MODE=drift` | FeatureDrift + ScoreDrift pending, then firing; "Drift & automation" row shows the moved fields | `evidence/grafana_drift_detected.jpg` |
 | 7 | Retrain | `python scripts/make_incoming_sample.py && make retrain` | new version registered as challenger, gate numbers printed | `ops/status/retrain.json` |
 | 8 | Auto-deploy | `make promote MV=<n> REASON=...` then `DESIRED_FILE=deploy/production.env make deploy-once` | `/ready` shows the new champion; RELEASES row by deploy-agent | `evidence/grafana_auto_rollback.jpg` |
@@ -45,7 +44,7 @@ Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation mac
 | HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | 101 s |
 | HighErrorRate resolves after switch back | 40–60 s | 55 s |
 | Model switch v1 → v2 → v1 (`make switch`, incl. `/ready` check) | a few seconds | 7 s each |
-| Load test p95 (`make load`) | < 100 ms | 84.2 ms (10 clients, 60 s, 0 errors) |
+| Load test p95 (`make load`) | < 100 ms | 92.7 ms with SHAP-based actions (84.2 ms before; 10 clients, 60 s, 0 errors) |
 | FeatureDrift + ScoreDrift fire after 600 drifted requests (2026-12-05) | 15m window, for 2m | 125 s |
 | Normal traffic, 600 real rows: highest PSI | < 0.1 | 0.029 (score) |
 | `make retrain` on 700 new rows (train, gate, register) | – | 36 s |

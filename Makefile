@@ -64,6 +64,12 @@ smoke:
 load:
 	$(BIN)/python scripts/load_test.py
 
+profit:
+	$(BIN)/python scripts/profit_curve.py
+
+shap:
+	$(BIN)/python scripts/shap_report.py
+
 demo-warmup:
 	DURATION=600 bash scripts/demo_traffic.sh
 

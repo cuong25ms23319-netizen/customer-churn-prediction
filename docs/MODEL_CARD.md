@@ -71,6 +71,17 @@ threshold is 0.736 (validation 0.768), still above the 0.70 the threshold rule a
 experiments' test CIs overlap; the test set confirms the champion is useful, not that it beats LR
 or the MLPs. The upper Brier CI (0.150) crosses the 0.145 target.
 
+## Business value (threshold by profit)
+
+Source: `make profit`, `reports/profit_curve.md`, validation split. Assume a
+call costs $10 plus one month's bill as a retention offer, 30% of called churners stay, and a
+kept customer is worth 12 months of `MonthlyCharges`. Profit vs doing nothing: calling everyone
+≈ $0, the current threshold 0.32 → $26,266, the best threshold 0.40 → $26,514. The curve is
+flat between about 0.25 and 0.42, so the F1-based threshold is already close to the best. If
+only 20% stay, the best threshold moves to 0.42 and earns $9,495 vs $6,487 at 0.32. The costs are
+illustrative and the numbers are optimistic (threshold and calibration were fitted on the same
+split).
+
 ## Fairness
 
 Validation, exploratory (`reports/fairness_val.md`, v1 run): gender TPR / FPR gaps are
@@ -86,6 +97,25 @@ SHAP on the raw logit scaled by the Platt slope, so contributions sum to `logit(
 LR: `LinearExplainer`; XGBoost: `TreeExplainer`; MLP: `PermutationExplainer(seed=42)` (the
 GradientExplainer default did not meet the residual bound on the pinned versions). Contributions
 describe the model, not causes.
+
+Report (`make shap`, `reports/shap_report.md`, validation split, v1): summary (beeswarm),
+dependence for tenure and monthly charges, and a senior vs non-senior comparison.
+
+- Top drivers by mean |SHAP|: Contract 0.80, tenure 0.43, InternetService 0.21, TechSupport 0.20,
+  MonthlyCharges 0.20.
+- Tenure pushes risk up until about month 18; monthly charges push it up from roughly $95.
+- Customers who did not churn: seniors' scores are higher mainly through Contract (+0.28),
+  InternetService (+0.14) and TechSupport (+0.13). The model does not use age; the FPR gap comes
+  from seniors more often having month-to-month contracts, fiber and no tech support.
+
+`/ui` shows the same SHAP values per customer as a waterfall for the care team.
+
+Actions from SHAP: for medium and high risk, `/predict` takes the strongest reason that raises
+the risk and that the company can act on (Contract, tenure, TechSupport, OnlineSecurity,
+MonthlyCharges, InternetService, PaymentMethod) and maps it to an action; it returns that feature
+as `main_reason`. Low risk, MLP bundles (explainer too slow per request) and customers with no
+actionable reason use the fixed rules. Cost: load-test p95 92.7 ms vs 84.2 ms before (target
+< 100 ms). The actions remain hypotheses: their effect on retention is not measured.
 
 ## Limitations
 

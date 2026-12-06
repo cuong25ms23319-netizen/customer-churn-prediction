@@ -211,9 +211,15 @@ def predict_logit_frame(preprocessor, model, model_type: str, df: pd.DataFrame) 
 
 def predict_proba(bundle: Bundle, df: pd.DataFrame) -> np.ndarray:
     """17 raw columns -> calibrated churn probability, shape (n,)."""
-    lg = predict_logit_frame(bundle.preprocessor, bundle.model, bundle.model_type, df)
+    return predict_proba_encoded(bundle, encode(bundle.preprocessor, df))
+
+
+def predict_proba_encoded(bundle: Bundle, X: np.ndarray) -> np.ndarray:
+    """Same as predict_proba for rows already encoded (lets /predict encode once)."""
+    from churn.train import predict_logit
+
     cal = bundle.metadata["calibration"]
-    return apply_platt(lg, cal["a"], cal["b"])
+    return apply_platt(predict_logit(bundle.model, X), cal["a"], cal["b"])
 
 
 def risk_level(p: float, metadata: dict) -> str:

@@ -7,20 +7,21 @@ import math
 import re
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from api import metrics
 from api.schemas import CustomerFeatures, ExplainResponse, PredictResponse, ReadyResponse
 from api.settings import Settings
-from churn.bundle import Bundle, load_bundle, predict_proba, risk_level
-from churn.explain import build_explainer, explain_one
-from churn.rules import suggest_action
+from churn.bundle import Bundle, encode, load_bundle, predict_proba_encoded, risk_level
+from churn.explain import build_explainer, explain_one, reasons
+from churn.rules import action_from_reasons, suggest_action
 
 # One inference at a time: concurrent pandas/sklearn calls in the threadpool contend
 # for the GIL and lower throughput; serialising them keeps p95 low under load.
@@ -28,6 +29,7 @@ _INFER_LOCK = threading.Lock()
 
 log = logging.getLogger("churn.api")
 VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 def require_bundle(request: Request) -> Bundle:
@@ -49,6 +51,23 @@ def _json_safe(value):
     if isinstance(value, list):
         return [_json_safe(v) for v in value]
     return value
+
+
+def _suggest(explainer, bundle: Bundle, row: dict, level: str, X) -> tuple[str, str | None]:
+    """Action from the customer's main SHAP reason; the fixed rules when that is not possible.
+
+    The MLP explainer is too slow for every request, so MLP bundles always use the rules.
+    """
+    rules_action = suggest_action(row, level, bundle.metadata["rule_params"])
+    if level == "low" or bundle.model_type == "mlp" or explainer is None:
+        return rules_action, None
+    try:
+        ranked = reasons(bundle, explainer, X)
+    except Exception as exc:  # a broken explainer must not break /predict
+        log.error("explainer failed in /predict: %s", type(exc).__name__)
+        return rules_action, None
+    picked = action_from_reasons(ranked.items())
+    return picked if picked else (rules_action, None)
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -123,12 +142,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ready", "model_version": bundle.version}
 
     @app.post("/predict", response_model=PredictResponse)
-    def predict(customer: CustomerFeatures, bundle: BundleDep) -> PredictResponse:
+    def predict(request: Request, customer: CustomerFeatures, bundle: BundleDep) -> PredictResponse:
         row = customer.model_dump()
-        with _INFER_LOCK:
-            score = float(predict_proba(bundle, pd.DataFrame([row]))[0])
-        level = risk_level(score, bundle.metadata)
-        action = suggest_action(row, level, bundle.metadata["rule_params"])
+        with _INFER_LOCK:  # one lock for scoring and SHAP: queue once, not twice
+            X = encode(bundle.preprocessor, pd.DataFrame([row]))
+            score = float(predict_proba_encoded(bundle, X)[0])
+            level = risk_level(score, bundle.metadata)
+            action, reason = _suggest(request.app.state.explainer, bundle, row, level, X)
         metrics.CHURN_SCORE.labels(bundle.version).observe(score)
         metrics.PREDICTIONS.labels(level, bundle.version).inc()
         metrics.record_business(row, level, action, bundle.version)
@@ -139,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             threshold=bundle.metadata["threshold"],
             model_version=bundle.version,
             suggested_action=action,
+            main_reason=reason,
         )
 
     @app.post("/explain", response_model=ExplainResponse)
@@ -156,6 +177,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.error("explainer failed: %s", type(exc).__name__)
             raise HTTPException(status_code=503, detail="explainer failed") from exc
         return ExplainResponse(model_version=bundle.version, **payload)
+
+    @app.get("/ui", include_in_schema=False)
+    def ui() -> FileResponse:
+        """One page for the care team: score, SHAP waterfall and suggested action."""
+        return FileResponse(STATIC_DIR / "index.html")
 
     return app
 

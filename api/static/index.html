@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churn – tra cứu khách hàng</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1f2328; }
+  header { background: #1f2a44; color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .8; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px; }
+  .card { background: #fff; border: 1px solid #dde1e6; border-radius: 8px; padding: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  label { display: block; font-size: 12px; color: #57606a; margin-top: 8px; }
+  select, input { width: 100%; box-sizing: border-box; padding: 5px; font-size: 13px; }
+  .presets button, #score { margin: 4px 4px 0 0; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  #score { width: 100%; margin-top: 14px; background: #2a6fdb; color: #fff; border: 0; border-radius: 6px; padding: 9px; }
+  .result { display: flex; gap: 16px; align-items: center; }
+  .big { font-size: 36px; font-weight: 600; }
+  .badge { padding: 3px 10px; border-radius: 12px; font-size: 13px; color: #fff; }
+  .high { background: #d1495b; } .medium { background: #e09f3e; } .low { background: #3a8d5c; }
+  .action { margin-top: 12px; padding: 10px; background: #f0f4fb; border-radius: 6px; font-size: 14px; }
+  .row { display: grid; grid-template-columns: 230px 1fr 60px; align-items: center; font-size: 13px; height: 28px; }
+  .track { position: relative; height: 18px; }
+  .bar { position: absolute; height: 18px; border-radius: 3px; }
+  .up { background: #d1495b; } .down { background: #2a6fdb; } .total { background: #57606a; }
+  .zero { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed #8c959f; }
+  .note { font-size: 12px; color: #57606a; margin-top: 10px; }
+  .error { color: #d1495b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tra cứu rủi ro rời đi của khách hàng</h1>
+  <p>Dành cho đội chăm sóc khách hàng: điểm rủi ro, lý do (SHAP) và hành động đề xuất.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Thông tin khách</h2>
+    <div class="presets">
+      Khách mẫu:
+      <button data-preset="high">Rủi ro cao</button>
+      <button data-preset="medium">Trung bình</button>
+      <button data-preset="low">Thấp</button>
+    </div>
+    <form id="form"></form>
+    <button id="score">Chấm điểm</button>
+  </section>
+
+  <section>
+    <div class="card" id="summary"><p class="note">Chọn một khách mẫu hoặc nhập thông tin, rồi bấm "Chấm điểm".</p></div>
+    <div class="card" style="margin-top: 20px">
+      <h2>Vì sao model chấm như vậy (SHAP waterfall)</h2>
+      <div id="waterfall"></div>
+      <p class="note">
+        Bắt đầu từ mức trung bình của mọi khách; thanh đỏ đẩy rủi ro lên, thanh xanh kéo xuống.
+        Đơn vị là log-odds. Đây là mức đóng góp vào dự đoán của model, không phải nguyên nhân.
+      </p>
+    </div>
+  </section>
+</main>
+
+<script>
+const YES_NO = ["No", "Yes"];
+const INTERNET_DEP = ["No", "Yes", "No internet service"];
+const FIELDS = {
+  tenure: { label: "Số tháng đã dùng (tenure)", type: "number" },
+  Contract: { label: "Hợp đồng", options: ["Month-to-month", "One year", "Two year"] },
+  MonthlyCharges: { label: "Cước tháng ($)", type: "number" },
+  TotalCharges: { label: "Tổng đã trả ($)", type: "number" },
+  InternetService: { label: "Internet", options: ["DSL", "Fiber optic", "No"] },
+  TechSupport: { label: "Hỗ trợ kỹ thuật", options: INTERNET_DEP },
+  OnlineSecurity: { label: "Bảo mật online", options: INTERNET_DEP },
+  OnlineBackup: { label: "Sao lưu online", options: INTERNET_DEP },
+  DeviceProtection: { label: "Bảo hiểm thiết bị", options: INTERNET_DEP },
+  StreamingTV: { label: "Truyền hình", options: INTERNET_DEP },
+  StreamingMovies: { label: "Phim", options: INTERNET_DEP },
+  PhoneService: { label: "Điện thoại", options: YES_NO },
+  MultipleLines: { label: "Nhiều line", options: ["No", "Yes", "No phone service"] },
+  PaymentMethod: { label: "Thanh toán", options: ["Electronic check", "Mailed check",
+    "Bank transfer (automatic)", "Credit card (automatic)"] },
+  PaperlessBilling: { label: "Hoá đơn điện tử", options: YES_NO },
+  Partner: { label: "Có vợ/chồng", options: YES_NO },
+  Dependents: { label: "Có người phụ thuộc", options: YES_NO },
+};
+
+const PRESETS = {
+  high: { tenure: 2, Contract: "Month-to-month", MonthlyCharges: 95.5, TotalCharges: 191,
+    InternetService: "Fiber optic", TechSupport: "No", OnlineSecurity: "No", OnlineBackup: "No",
+    DeviceProtection: "No", StreamingTV: "Yes", StreamingMovies: "Yes", PhoneService: "Yes",
+    MultipleLines: "No", PaymentMethod: "Electronic check", PaperlessBilling: "Yes",
+    Partner: "No", Dependents: "No" },
+  medium: { tenure: 12, Contract: "Month-to-month", MonthlyCharges: 80, TotalCharges: 960,
+    InternetService: "Fiber optic", TechSupport: "No", OnlineSecurity: "No", OnlineBackup: "Yes",
+    DeviceProtection: "No", StreamingTV: "No", StreamingMovies: "No", PhoneService: "Yes",
+    MultipleLines: "Yes", PaymentMethod: "Mailed check", PaperlessBilling: "Yes",
+    Partner: "Yes", Dependents: "No" },
+  low: { tenure: 60, Contract: "Two year", MonthlyCharges: 65, TotalCharges: 3900,
+    InternetService: "DSL", TechSupport: "Yes", OnlineSecurity: "Yes", OnlineBackup: "Yes",
+    DeviceProtection: "Yes", StreamingTV: "No", StreamingMovies: "No", PhoneService: "Yes",
+    MultipleLines: "Yes", PaymentMethod: "Bank transfer (automatic)", PaperlessBilling: "No",
+    Partner: "Yes", Dependents: "Yes" },
+};
+
+const LEVELS = { high: "Cao", medium: "Trung bình", low: "Thấp" };
+
+// Vẽ form từ danh sách FIELDS
+const form = document.getElementById("form");
+for (const [name, field] of Object.entries(FIELDS)) {
+  const input = field.options
+    ? `<select name="${name}">${field.options.map(o => `<option>${o}</option>`).join("")}</select>`
+    : `<input name="${name}" type="number" step="any">`;
+  form.insertAdjacentHTML("beforeend", `<label>${field.label}${input}</label>`);
+}
+
+function fillForm(values) {
+  for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
+}
+
+function readForm() {
+  const body = {};
+  for (const [name, field] of Object.entries(FIELDS)) {
+    const value = form.elements[name].value;
+    body[name] = field.type === "number" ? Number(value) : value;
+  }
+  body.tenure = Math.round(body.tenure);
+  return body;
+}
+
+async function post(path, body) {
+  const res = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${path} trả về ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+function showSummary(pred) {
+  document.getElementById("summary").innerHTML = `
+    <div class="result">
+      <div class="big">${(pred.churn_score * 100).toFixed(0)}%</div>
+      <div>
+        <span class="badge ${pred.risk_level}">Rủi ro ${LEVELS[pred.risk_level]}</span>
+        <div class="note">Ngưỡng gắn cờ ${(pred.threshold * 100).toFixed(0)}% · model ${pred.model_version}</div>
+      </div>
+    </div>
+    <div class="action"><b>Hành động đề xuất:</b> ${pred.suggested_action}
+      <div class="note">${pred.main_reason
+        ? `Chọn theo lý do chính đẩy rủi ro lên: <b>${pred.main_reason}</b> (SHAP).`
+        : "Chọn theo luật cố định (khách rủi ro thấp hoặc không có lý do tác động được)."}</div>
+    </div>`;
+}
+
+// Waterfall: từ mức trung bình (base) cộng dần từng đóng góp tới điểm cuối (logit)
+function showWaterfall(exp) {
+  const shown = exp.contributions.reduce((sum, c) => sum + c.shap, 0);
+  const steps = [
+    ...exp.contributions.map(c => ({ label: `${c.feature} = ${c.value}`, value: c.shap })),
+    { label: "Các yếu tố khác", value: exp.logit - exp.base_value - shown },
+  ];
+
+  // Tính vị trí từng thanh, rồi tìm khoảng min–max để co giãn cho vừa khung
+  let running = exp.base_value;
+  const bars = steps.map(s => {
+    const start = running;
+    running += s.value;
+    return { ...s, start, end: running };
+  });
+  const points = [0, exp.base_value, exp.logit, ...bars.flatMap(b => [b.start, b.end])];
+  const min = Math.min(...points), max = Math.max(...points);
+  const pct = x => ((x - min) / (max - min)) * 100;
+
+  const row = (label, left, width, cls, text) => `
+    <div class="row">
+      <div>${label}</div>
+      <div class="track">
+        <div class="zero" style="left:${pct(0)}%"></div>
+        <div class="bar ${cls}" style="left:${left}%; width:${Math.max(width, 0.5)}%"></div>
+      </div>
+      <div style="text-align:right">${text}</div>
+    </div>`;
+
+  const prob = x => `${(100 / (1 + Math.exp(-x))).toFixed(0)}%`;
+  // thanh tổng vẽ từ vạch 0 tới giá trị
+  const fromZero = x => [pct(Math.min(0, x)), Math.abs(pct(x) - pct(0))];
+  let html = row("Mức trung bình", ...fromZero(exp.base_value), "total", prob(exp.base_value));
+  for (const b of bars) {
+    const left = pct(Math.min(b.start, b.end));
+    const width = Math.abs(pct(b.end) - pct(b.start));
+    const sign = b.value >= 0 ? "+" : "";
+    html += row(b.label, left, width, b.value >= 0 ? "up" : "down", sign + b.value.toFixed(2));
+  }
+  html += row("<b>Điểm của khách</b>", ...fromZero(exp.logit), "total", `<b>${prob(exp.logit)}</b>`);
+  document.getElementById("waterfall").innerHTML = html;
+}
+
+async function score() {
+  const body = readForm();
+  try {
+    const [pred, exp] = await Promise.all([post("/predict", body), post("/explain?top_k=8", body)]);
+    showSummary(pred);
+    showWaterfall(exp);
+  } catch (err) {
+    document.getElementById("summary").innerHTML = `<p class="error">${err.message}</p>`;
+  }
+}
+
+document.querySelectorAll("[data-preset]").forEach(button =>
+  button.addEventListener("click", () => { fillForm(PRESETS[button.dataset.preset]); score(); }));
+document.getElementById("score").addEventListener("click", score);
+fillForm(PRESETS.high);
+</script>
+</body>
+</html>

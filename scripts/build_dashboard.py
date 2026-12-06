@@ -888,8 +888,9 @@ before making offers to this group.</li>
 <li><b>Data:</b> the public IBM telco sample, one snapshot, not live billing data.</li>
 <li><b>Revenue at risk</b> = monthly charges of high-risk customers. It is exposure, not a \
 forecast of lost revenue.</li>
-<li><b>Recommended actions</b> are suggestions for staff. Their effect on retention has not been \
-measured yet.</li>
+<li><b>Recommended actions</b> follow each customer's main reason for risk (SHAP), e.g. a \
+month-to-month contract leads to "discuss a longer-term contract". They are suggestions for staff; \
+their effect on retention has not been measured yet.</li>
 </ul></div>"""
 
 

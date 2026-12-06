@@ -11,6 +11,11 @@ A telco wants to rank customers by churn risk so a retention team can call the r
 Input: 17 account and service fields of one customer. Output: calibrated `churn_score`,
 `risk_level` (low / medium / high), the decision `threshold`, the serving `model_version` and a
 `suggested_action`. `/explain` returns the top SHAP contributions on the log-odds scale.
+`suggested_action` follows the customer's main SHAP reason (`main_reason`), e.g. a
+month-to-month contract leads to "Discuss a longer-term contract"; low-risk customers, MLP bundles
+and customers with no actionable reason fall back to the fixed rules in `src/churn/rules.py`.
+`/ui` is a one-page tool for the care team: score a customer and see the SHAP waterfall and the
+suggested action (it calls `/predict` and `/explain`, so its requests also show on the dashboards).
 
 ## Quickstart
 
@@ -75,6 +80,21 @@ overlap, so the test set does not separate them. Fairness on validation + test p
 Details: [docs/MODEL_CARD.md](docs/MODEL_CARD.md), `reports/experiments.csv`,
 `reports/feature_ablation.md`, `reports/fairness_val.md`, `reports/fairness_test.md`.
 
+**SHAP** (`make shap`, `reports/shap_report.md`, validation split): contract type, tenure,
+internet service, tech support and monthly charges drive the model most. Tenure stops pushing risk
+up from month 18; monthly charges push it up from roughly $95. Among customers who did not churn,
+seniors score higher mainly through contract, internet service and tech support, not age (the
+model never sees age): this explains the SeniorCitizen FPR gap below.
+
+**Threshold by profit** (`make profit`, `reports/profit_curve.md`, validation split): assume a
+call costs $10 plus one month's bill as a retention offer, 30% of called churners stay, and a
+kept customer is worth 12 months of `MonthlyCharges`. Profit vs doing nothing: calling everyone
+≈ $0, the current threshold 0.32 → $26,266, the best threshold 0.40 → $26,514. The curve is
+flat between about 0.25 and 0.42, so the F1-based threshold is already close to the best. If
+only 20% stay, the best threshold moves to 0.42 and earns $9,495 vs $6,487 at 0.32. The costs are
+illustrative and the numbers are optimistic (threshold and calibration were fitted on the same
+split).
+
 ## Tests and coverage
 
 `make test` runs ~200 offline tests (unit, data, model, integration) on synthetic fixture bundles
@@ -108,7 +128,7 @@ no CUDA wheels.
   `churn_suggested_actions_total{action,risk_level}`, `model_validation_metric{metric}`.
 - Evidence screenshots: `docs/evidence/`. Measured fire / resolve times:
   [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Load test: [reports/load_test.md](reports/load_test.md)
-  (p95 84.2 ms, 0 errors).
+  (p95 92.7 ms with SHAP-based actions, 84.2 ms before; 0 errors).
 
 ## MLOps automation
 

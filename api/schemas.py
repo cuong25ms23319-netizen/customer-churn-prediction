@@ -47,6 +47,7 @@ class PredictResponse(BaseModel):
     threshold: float
     model_version: str
     suggested_action: str
+    main_reason: str | None = None  # feature behind the action, from SHAP
 
 
 class Contribution(BaseModel):

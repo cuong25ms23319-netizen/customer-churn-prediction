@@ -117,6 +117,7 @@ def init_business_series(version: str) -> None:
         rules.ONBOARDING,
         rules.TECH_SUPPORT,
         rules.DEFAULT,
+        rules.AUTO_PAY,
     )
     for level in RISK_LEVELS:
         for contract in CONTRACTS:

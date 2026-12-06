@@ -109,3 +109,14 @@ def global_importance(bundle: Bundle, df_val, n: int = 500, seed: int = 42) -> p
     phi, _ = shap_logit(explainer, bundle.model_type, X)
     a = bundle.metadata["calibration"]["a"]  # same scale as /explain: calibrated log-odds
     return aggregate(a * phi, bundle.metadata["feature_groups"]).abs().mean()
+
+
+def reasons(bundle: Bundle, explainer, X: np.ndarray) -> pd.Series:
+    """SHAP per model feature for one encoded row (calibrated log-odds), largest |value| first.
+
+    The light version of explain_one for /predict: X is already encoded, nothing is recomputed.
+    """
+    phi, _ = shap_logit(explainer, bundle.model_type, X)
+    a = bundle.metadata["calibration"]["a"]
+    sv = aggregate(a * phi, bundle.metadata["feature_groups"]).iloc[0]
+    return sv.reindex(sv.abs().sort_values(ascending=False, kind="stable").index)

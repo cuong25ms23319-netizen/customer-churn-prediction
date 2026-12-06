@@ -2,7 +2,14 @@ import math
 
 import pytest
 
-PREDICT_FIELDS = {"churn_score", "risk_level", "threshold", "model_version", "suggested_action"}
+PREDICT_FIELDS = {
+    "churn_score",
+    "risk_level",
+    "threshold",
+    "model_version",
+    "suggested_action",
+    "main_reason",
+}
 
 
 @pytest.fixture()
@@ -102,3 +109,38 @@ def test_explainer_failure_is_503(make_client, example, monkeypatch):
     with make_client("test-fixture-lr") as c:
         assert c.post("/explain", json=example).status_code == 503
         assert c.post("/predict", json=example).status_code == 200
+
+
+def test_ui_page(client):
+    r = client.get("/ui")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    # the form must send every field /predict expects
+    from api.schemas import CustomerFeatures
+
+    for field in CustomerFeatures.model_fields:
+        assert f"{field}:" in r.text
+
+
+def test_action_follows_main_reason(client, example, bundle_type):
+    from churn import rules
+
+    body = client.post("/predict", json=example).json()
+    if bundle_type == "mlp" or body["risk_level"] == "low":
+        assert body["main_reason"] is None  # rules only
+        return
+    assert body["main_reason"] in rules.REASON_ACTIONS
+    assert body["suggested_action"] == rules.REASON_ACTIONS[body["main_reason"]]
+
+
+def test_predict_survives_broken_explainer(make_client, example, monkeypatch):
+    import api.main
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("explainer down")
+
+    monkeypatch.setattr(api.main, "reasons", boom)
+    with make_client("test-fixture-xgb") as c:
+        r = c.post("/predict", json=example)
+    assert r.status_code == 200
+    assert r.json()["main_reason"] is None
