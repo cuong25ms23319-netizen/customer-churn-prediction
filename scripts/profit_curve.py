@@ -22,14 +22,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from churn.bundle import load_bundle, predict_proba
+from churn.campaign import CONTACT_COST, MONTHS_KEPT, OFFER_MONTHS, SUCCESS_RATE, call_cost
 from churn.config import REPO_ROOT
 from churn.data import clean, load_raw, load_split
 
-# Giả định kinh doanh, nhóm có thể đổi
-CONTACT_COST = 10.0  # đô cho mỗi cuộc gọi của nhân viên CSKH
-OFFER_MONTHS = 1  # ưu đãi: tặng 1 tháng cước cho khách được gọi
-SUCCESS_RATE = 0.30  # tỉ lệ giữ chân thành công khi gọi đúng khách sắp rời
-MONTHS_KEPT = 12  # giữ được khách thì coi như thêm 12 tháng doanh thu
+# Giả định kinh doanh (chi phí gọi, ưu đãi, tỉ lệ giữ chân) nằm ở src/churn/campaign.py,
+# dùng chung với dashboard Executive.
 
 
 def profit(p, y, monthly, threshold, success_rate=SUCCESS_RATE):
@@ -37,7 +35,7 @@ def profit(p, y, monthly, threshold, success_rate=SUCCESS_RATE):
     called = p >= threshold
     saved = called & (y == 1)
     revenue_saved = success_rate * (monthly[saved] * MONTHS_KEPT).sum()
-    cost = (CONTACT_COST + OFFER_MONTHS * monthly[called]).sum()
+    cost = call_cost(monthly[called]).sum()
     return revenue_saved - cost
 
 

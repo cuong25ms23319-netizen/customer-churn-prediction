@@ -21,7 +21,7 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | # | Action | Command | Expect | Backup |
 | --- | --- | --- | --- | --- |
 | 1 | Predict | Swagger `POST /predict` with the example | `risk_level`, `suggested_action` | `evidence/NN-predict.png` |
-| 2 | Explain | Open http://localhost:8000/ui, click the "Rủi ro cao" card, click the top customer, open "Thử thay đổi", set Contract to One year, "Chấm lại" | list of 7,043 customers; score, action, main reason, SHAP waterfall; what-if shows the risk drop (7216-EWTRS: 87% → 66%) | Swagger `POST /explain?top_k=5` |
+| 2 | Explain | Open http://localhost:8000/ui, click the "Rủi ro cao" card, click the top customer, open "Thử thay đổi", set Contract to One year, "Chấm lại" | list of 7,043 customers; score, action, main reason (and a second action when there is one), SHAP waterfall; what-if shows the risk drop (7216-EWTRS: 87% → 66%) | Swagger `POST /explain?top_k=5` |
 | 3 | Promote | `make switch VERSION=v2` | `/ready` shows v2; dashboard panel 6 shows v2 | `evidence/NN-switch-v2.png` |
 | 4 | Rollback | `make switch VERSION=v1` | `/ready` shows v1; row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
 | 5 | ApiDown | `docker compose stop api`, wait, `docker compose start api` | alert pending then firing, then resolved | `evidence/NN-apidown.png` |
@@ -44,7 +44,7 @@ Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation mac
 | HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | 101 s |
 | HighErrorRate resolves after switch back | 40–60 s | 55 s |
 | Model switch v1 → v2 → v1 (`make switch`, incl. `/ready` check) | a few seconds | 7 s each |
-| Load test p95 (`make load`) | < 100 ms | 92.7 ms with SHAP-based actions (84.2 ms before; 10 clients, 60 s, 0 errors) |
+| Load test p95 (`make load`) | < 100 ms | 83.2 ms with SHAP-based actions (earlier runs 84–93 ms; 10 clients, 60 s, 0 errors) |
 | FeatureDrift + ScoreDrift fire after 600 drifted requests (2026-12-05) | 15m window, for 2m | 125 s |
 | Normal traffic, 600 real rows: highest PSI | < 0.1 | 0.029 (score) |
 | `make retrain` on 700 new rows (train, gate, register) | – | 36 s |

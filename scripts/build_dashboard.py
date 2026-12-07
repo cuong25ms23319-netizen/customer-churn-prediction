@@ -5,6 +5,7 @@ Run: python scripts/build_dashboard.py  (stdlib only; Grafana provisions the com
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
@@ -865,6 +866,17 @@ def inc(metric: str, sel: str = "", by: str = "") -> str:
     return f"{agg}(max_over_time({sel}) - min_over_time({sel}))"
 
 
+def _load_campaign():
+    """src/churn/campaign.py read on its own, so this script stays stdlib-only."""
+    path = Path(__file__).resolve().parents[1] / "src/churn/campaign.py"
+    spec = importlib.util.spec_from_file_location("campaign", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CAMPAIGN = _load_campaign()
+COST, SAVED = "churn_campaign_cost_dollars_total", "churn_campaign_expected_saved_dollars_total"
 PRED, SEG = "churn_predictions_total", "churn_segment_predictions_total"
 REV, ACT = "churn_scored_monthly_charges_total", "churn_suggested_actions_total"
 HIGH = 'risk_level="high"'
@@ -892,6 +904,18 @@ forecast of lost revenue.</li>
 month-to-month contract leads to "discuss a longer-term contract". They are suggestions for staff; \
 their effect on retention has not been measured yet.</li>
 </ul></div>"""
+
+
+CAMPAIGN_TEXT = f"""<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;\
+line-height:1.55">
+If the care team calls every medium and high-risk customer scored in the period: each call costs \
+${CAMPAIGN.CONTACT_COST:.0f} plus an offer worth {CAMPAIGN.OFFER_MONTHS} month of the bill; \
+{CAMPAIGN.SUCCESS_RATE:.0%} of customers who would have left are kept; a kept customer is worth \
+{CAMPAIGN.MONTHS_KEPT} months of revenue. <b>Expected</b> values use each customer's churn \
+probability. The assumptions are examples (<code>src/churn/campaign.py</code>); on validation data \
+calling everyone above the current threshold earned about $26K on 1,056 customers \
+(<code>reports/profit_curve.md</code>).
+</div>"""
 
 
 DRIFT_TEXT = f"""<div style="font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;\
@@ -1108,8 +1132,60 @@ def build_executive() -> dict:
     ]
     p.append(seg)
 
-    p.append(row("Trend", 28))
+    p.append(row("Is a retention campaign worth it?", 28))
     y = 29
+    p += [
+        kpi(
+            "Customers to call",
+            (0, y, 4, 5),
+            inc(PRED, ACTIVE),
+            "locale",
+            "",
+            [(None, NAVY)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "Campaign cost",
+            (4, y, 4, 5),
+            inc(COST),
+            "currencyUSD",
+            "",
+            [(None, ORANGE)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "Expected revenue kept",
+            (8, y, 4, 5),
+            inc(SAVED),
+            "currencyUSD",
+            "",
+            [(None, GOOD)],
+            decimals=0,
+            spark=False,
+        ),
+        kpi(
+            "Expected profit",
+            (12, y, 4, 5),
+            f"{inc(SAVED)} - {inc(COST)}",
+            "currencyUSD",
+            "",
+            [(None, BAD), (0, GOOD)],
+            decimals=0,
+            spark=False,
+        ),
+        panel(
+            "text",
+            "How this is calculated",
+            (16, y, 8, 5),
+            [],
+            options={"mode": "html", "content": CAMPAIGN_TEXT},
+        ),
+    ]
+
+    p.append(row("Trend", 34))
+    y = 35
     ratio = f"sum(increase({PRED}{{{HIGH}}}[$__interval])) / sum(increase({PRED}[$__interval]))"
     p.append(
         series(
@@ -1140,8 +1216,8 @@ def build_executive() -> dict:
     )
     p[-1]["interval"] = "5m"
 
-    p.append(row("Can we trust the numbers?", 37))
-    y = 38
+    p.append(row("Can we trust the numbers?", 43))
+    y = 44
     p += [
         kpi(
             "Model in service",
@@ -1203,11 +1279,11 @@ def build_executive() -> dict:
             options={"mode": "html", "content": LIMITS},
         ),
     ]
-    p.append(row("Are today's customers like the ones the model learned from?", 44))
+    p.append(row("Are today's customers like the ones the model learned from?", 50))
     p += [
         kpi(
             "Customer mix vs training data",
-            (0, 45, 8, 5),
+            (0, 51, 8, 5),
             'max(churn:feature_psi:15m{feature!="_score"})',
             "none",
             "",
@@ -1231,7 +1307,7 @@ def build_executive() -> dict:
         panel(
             "text",
             "What this means",
-            (8, 45, 16, 5),
+            (8, 51, 16, 5),
             [],
             options={"mode": "html", "content": DRIFT_TEXT},
         ),

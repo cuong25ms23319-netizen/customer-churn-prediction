@@ -47,12 +47,23 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # Pull the image just published and smoke test it, so a broken image is caught before anyone
+  # merges the deploy PR.
+  rehearse-deploy:
+    needs: publish
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_tag: ${{ github.sha }}
+    permissions:
+      contents: read
+      packages: read
+
   # GitOps hand-off: propose deploying this image by PR. The host's deploy agent applies the merge.
   # Opt in with the repository variable AUTO_DEPLOY_PR=true and allow Actions to create pull
   # requests (Settings > Actions > General). PRs opened with GITHUB_TOKEN do not trigger CI;
-  # the image was already tested by the ci job above.
+  # the image was already tested by the ci and rehearse-deploy jobs above.
   propose-deploy:
-    needs: publish
+    needs: rehearse-deploy
     if: vars.AUTO_DEPLOY_PR == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

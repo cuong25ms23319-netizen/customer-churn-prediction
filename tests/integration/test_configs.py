@@ -64,7 +64,6 @@ def test_deploy_desired_state():
     release = _yaml(".github/workflows/release.yml")
     push = release[True]["push"]  # PyYAML reads the "on" key as True
     assert "deploy/production.env" in push["paths-ignore"]  # a merged deploy PR must not loop
-    assert release["jobs"]["propose-deploy"]["needs"] == "publish"
 
 
 def test_compose():
@@ -102,6 +101,14 @@ def test_workflows_parse():
     for name in ("ci.yml", "release.yml", "deploy.yml"):
         wf = _yaml(f".github/workflows/{name}")
         assert wf["jobs"], name
+
+
+def test_release_rehearses_before_proposing_deploy():
+    jobs = _yaml(".github/workflows/release.yml")["jobs"]
+    assert jobs["rehearse-deploy"]["uses"] == "./.github/workflows/deploy.yml"
+    assert jobs["propose-deploy"]["needs"] == "rehearse-deploy"
+    deploy = _yaml(".github/workflows/deploy.yml")
+    assert "workflow_call" in deploy[True]
 
 
 def test_executive_dashboard():

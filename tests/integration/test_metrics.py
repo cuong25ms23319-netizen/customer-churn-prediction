@@ -1,5 +1,6 @@
 import re
 
+import pytest
 from prometheus_client.parser import text_string_to_metric_families
 
 
@@ -175,3 +176,26 @@ def test_bundle_without_reference_serves_without_drift(make_client, models_root,
     with make_client("test-fixture-lr", root) as c:
         assert c.app.state.bundle.reference is None
         assert c.post("/predict", json=example).status_code == 200
+
+
+def test_campaign_counts_only_medium_and_high():
+    from prometheus_client import CollectorRegistry, Counter
+
+    import api.metrics as m
+    from churn import campaign
+
+    registry = CollectorRegistry()
+    cost = Counter("cost", "x", ["model_version"], registry=registry)
+    saved = Counter("saved", "x", ["model_version"], registry=registry)
+    original = m.CAMPAIGN_COST, m.CAMPAIGN_SAVED
+    m.CAMPAIGN_COST, m.CAMPAIGN_SAVED = cost, saved
+    row = {"Contract": "Month-to-month", "tenure": 3, "MonthlyCharges": 80.0}
+    try:
+        m.record_business(row, "low", "No action", "v", 0.1)
+        m.record_business(row, "high", "Offer a longer contract", "v", 0.8)
+    finally:
+        m.CAMPAIGN_COST, m.CAMPAIGN_SAVED = original
+    assert registry.get_sample_value("cost_total", {"model_version": "v"}) == campaign.call_cost(80)
+    assert registry.get_sample_value("saved_total", {"model_version": "v"}) == pytest.approx(
+        campaign.expected_saved(0.8, 80)
+    )

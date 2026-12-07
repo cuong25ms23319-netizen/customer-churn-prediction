@@ -82,6 +82,17 @@ only 20% stay, the best threshold moves to 0.42 and earns $9,495 vs $6,487 at 0.
 illustrative and the numbers are optimistic (threshold and calibration were fitted on the same
 split).
 
+The Executive dashboard applies the same assumptions (`src/churn/campaign.py`) to every customer
+scored: customers to call, cost, expected revenue kept and expected profit. Profit-based
+evaluation follows EMPC (Verbraken et al., IEEE TKDE 2013) in a simpler fixed-cost form.
+
+## Approaches not used
+
+- Anomaly detection (`reports/anomaly_baselines.md`): One-Class SVM, Isolation Forest and an
+  autoencoder trained on non-churners reach validation ROC-AUC 0.41–0.51, near random.
+- SMOTE: not needed; threshold choice and calibration handle the 26% churn rate, and
+  oversampling would distort the calibrated probabilities.
+
 ## Fairness
 
 Validation, exploratory (`reports/fairness_val.md`, v1 run): gender TPR / FPR gaps are
@@ -114,8 +125,11 @@ Actions from SHAP: for medium and high risk, `/predict` takes the strongest reas
 the risk and that the company can act on (Contract, tenure, TechSupport, OnlineSecurity,
 MonthlyCharges, InternetService, PaymentMethod) and maps it to an action; it returns that feature
 as `main_reason`. Low risk, MLP bundles (explainer too slow per request) and customers with no
-actionable reason use the fixed rules. Cost: load-test p95 92.7 ms vs 84.2 ms before (target
-< 100 ms). The actions remain hypotheses: their effect on retention is not measured.
+actionable reason use the fixed rules. Cost: load-test p95 83.2–92.7 ms over runs vs 84.2 ms before (target
+< 100 ms). When a second actionable reason also raises the risk, `/predict` returns it as
+`second_action` / `second_reason` (for example: longer contract, then tech support). The actions
+remain hypotheses: their effect on retention is not measured; an A/B test and an uplift model
+would be the next step.
 
 ## Limitations
 

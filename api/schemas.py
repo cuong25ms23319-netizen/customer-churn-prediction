@@ -1,4 +1,4 @@
-"""Request and response models (frozen contract, see docs/IMPLEMENTATION_PLAN.md §2.2)."""
+"""Request and response models of the API. Tests pin the field names."""
 
 from __future__ import annotations
 
@@ -48,6 +48,8 @@ class PredictResponse(BaseModel):
     model_version: str
     suggested_action: str
     main_reason: str | None = None  # feature behind the action, from SHAP
+    second_action: str | None = None  # next suggestion, from the next SHAP reason
+    second_reason: str | None = None
 
 
 class Contribution(BaseModel):

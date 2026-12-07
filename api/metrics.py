@@ -41,6 +41,16 @@ ACTIONS = Counter(
     "Suggested retention actions handed to the care team",
     ["action", "risk_level", "model_version"],
 )
+CAMPAIGN_COST = Counter(
+    "churn_campaign_cost_dollars",
+    "Cost of calling every medium/high-risk customer scored (call + offer, src/churn/campaign.py)",
+    ["model_version"],
+)
+CAMPAIGN_SAVED = Counter(
+    "churn_campaign_expected_saved_dollars",
+    "Revenue expected to be kept by calling them (churn score x success rate x months kept)",
+    ["model_version"],
+)
 MODEL_QUALITY = Gauge(
     "model_validation_metric",
     "Validation metric of the loaded bundle (from metadata.json)",
@@ -90,11 +100,17 @@ def tenure_band(tenure: int) -> str:
     return "25+ months"
 
 
-def record_business(row: dict, level: str, action: str, version: str) -> None:
+def record_business(row: dict, level: str, action: str, version: str, score: float) -> None:
+    from churn import campaign
+
     contract = str(row["Contract"])
+    monthly = float(row["MonthlyCharges"])
     SEGMENT_PREDICTIONS.labels(level, contract, tenure_band(int(row["tenure"])), version).inc()
-    MONTHLY_CHARGES.labels(level, contract, version).inc(float(row["MonthlyCharges"]))
+    MONTHLY_CHARGES.labels(level, contract, version).inc(monthly)
     ACTIONS.labels(action, level, version).inc()
+    if level != "low":  # above the threshold: the care team would call this customer
+        CAMPAIGN_COST.labels(version).inc(campaign.call_cost(monthly))
+        CAMPAIGN_SAVED.labels(version).inc(campaign.expected_saved(score, monthly))
 
 
 CONTRACTS = ("Month-to-month", "One year", "Two year")
@@ -127,6 +143,8 @@ def init_business_series(version: str) -> None:
         for action in actions:
             ACTIONS.labels(action, level, version).inc(0)
         PREDICTIONS.labels(level, version).inc(0)
+    CAMPAIGN_COST.labels(version).inc(0)
+    CAMPAIGN_SAVED.labels(version).inc(0)
 
 
 def set_model_quality(version: str, metrics_val: dict) -> None:

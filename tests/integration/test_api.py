@@ -9,6 +9,8 @@ PREDICT_FIELDS = {
     "model_version",
     "suggested_action",
     "main_reason",
+    "second_action",
+    "second_reason",
 }
 
 
@@ -131,6 +133,9 @@ def test_action_follows_main_reason(client, example, bundle_type):
         return
     assert body["main_reason"] in rules.REASON_ACTIONS
     assert body["suggested_action"] == rules.REASON_ACTIONS[body["main_reason"]]
+    if body["second_action"] is not None:
+        assert body["second_action"] == rules.REASON_ACTIONS[body["second_reason"]]
+        assert body["second_action"] != body["suggested_action"]
 
 
 def test_predict_survives_broken_explainer(make_client, example, monkeypatch):

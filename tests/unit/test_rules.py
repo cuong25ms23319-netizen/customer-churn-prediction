@@ -50,19 +50,24 @@ def _c(feature, shap):
     return (feature, shap)
 
 
-def test_reason_picks_strongest_actionable_push():
-    contributions = [
-        _c("Contract", -1.2),
-        _c("Partner", 0.5),
+def test_reasons_pick_strongest_actionable_pushes():
+    reasons = [
+        _c("Contract", -1.2),  # lowers risk: skipped
+        _c("Partner", 0.5),  # cannot act on it: skipped
         _c("tenure", 0.4),
-        _c("Contract", 0.1),
+        _c("MonthlyCharges", 0.3),
+        _c("InternetService", 0.2),  # same action as MonthlyCharges: skipped
+        _c("TechSupport", 0.1),
     ]
-    # Contract lowers risk, Partner is not actionable -> tenure
-    assert rules.action_from_reasons(contributions) == (rules.ONBOARDING, "tenure")
+    assert rules.actions_from_reasons(reasons) == [
+        (rules.ONBOARDING, "tenure"),
+        (rules.BETTER_PLAN, "MonthlyCharges"),
+    ]
+    assert rules.actions_from_reasons(reasons, limit=3)[2] == (rules.TECH_SUPPORT, "TechSupport")
 
 
-def test_reason_none_when_nothing_actionable_raises_risk():
-    assert rules.action_from_reasons([_c("Partner", 0.3), _c("Contract", -0.5)]) is None
+def test_reasons_empty_when_nothing_actionable_raises_risk():
+    assert rules.actions_from_reasons([_c("Partner", 0.3), _c("Contract", -0.5)]) == []
 
 
 def test_every_reason_maps_to_a_known_action():

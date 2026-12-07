@@ -78,7 +78,7 @@ sequenceDiagram
 
 `models/<version>/` holds `preprocessor.joblib`, `model.joblib` (lr, xgb) or `model.pt`
 (mlp `state_dict`, loaded with `weights_only=True`), `background.npy` (100 preprocessed train rows)
-and `metadata.json` (keys in `docs/IMPLEMENTATION_PLAN.md` §2.3). Full training runs also write
+and `metadata.json` (required keys: `REQUIRED_KEYS` in `src/churn/bundle.py`). Full training runs also write
 `candidates/`, read only by the one-time test evaluation.
 
 The loader refuses a bundle (the API answers 503 on `/ready`, `/predict`, `/explain`, while

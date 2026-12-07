@@ -12,8 +12,9 @@ Use `python3.11` only (`PYTHON ?= python3.11` in the Makefile). On macOS, `xgboo
 
 ## Rules
 
-- `docs/IMPLEMENTATION_PLAN.md` is the source of truth for contracts (schema, API JSON, bundle
-  metadata, env vars, metrics, alerts). Change a contract there first.
+- Contracts live in the code and are pinned by tests: API JSON in `api/schemas.py`, bundle
+  metadata in `REQUIRED_KEYS` (`src/churn/bundle.py`), env vars in `.env.example`, metrics in
+  `api/metrics.py`, alerts in `monitoring/`. Change the test together with the contract.
 - Tests land with the code they test. `make test` must stay offline (synthetic fixtures only) and
   keep coverage >= 75% over `src/churn` + `api`.
 - `ruff check . && ruff format --check .` must pass (`make lint`).

@@ -22,7 +22,7 @@ from api.schemas import CustomerFeatures, ExplainResponse, PredictResponse, Read
 from api.settings import Settings
 from churn.bundle import Bundle, encode, load_bundle, predict_proba_encoded, risk_level
 from churn.explain import build_explainer, explain_one, reasons
-from churn.rules import action_from_reasons, suggest_action
+from churn.rules import actions_from_reasons, suggest_action
 
 # One inference at a time: concurrent pandas/sklearn calls in the threadpool contend
 # for the GIL and lower throughput; serialising them keeps p95 low under load.
@@ -54,21 +54,21 @@ def _json_safe(value):
     return value
 
 
-def _suggest(explainer, bundle: Bundle, row: dict, level: str, X) -> tuple[str, str | None]:
-    """Action from the customer's main SHAP reason; the fixed rules when that is not possible.
+def _suggest(explainer, bundle: Bundle, row: dict, level: str, X) -> list[tuple[str, str | None]]:
+    """[(action, reason), ...]: from the customer's top SHAP reasons, else the fixed rules.
 
-    The MLP explainer is too slow for every request, so MLP bundles always use the rules.
+    The first pair is the main suggestion. The MLP explainer is too slow for every request, so
+    MLP bundles always use the rules (reason None).
     """
-    rules_action = suggest_action(row, level, bundle.metadata["rule_params"])
+    from_rules = [(suggest_action(row, level, bundle.metadata["rule_params"]), None)]
     if level == "low" or bundle.model_type == "mlp" or explainer is None:
-        return rules_action, None
+        return from_rules
     try:
         ranked = reasons(bundle, explainer, X)
     except Exception as exc:  # a broken explainer must not break /predict
         log.error("explainer failed in /predict: %s", type(exc).__name__)
-        return rules_action, None
-    picked = action_from_reasons(ranked.items())
-    return picked if picked else (rules_action, None)
+        return from_rules
+    return actions_from_reasons(ranked.items()) or from_rules
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -151,10 +151,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             X = encode(bundle.preprocessor, pd.DataFrame([row]))
             score = float(predict_proba_encoded(bundle, X)[0])
             level = risk_level(score, bundle.metadata)
-            action, reason = _suggest(request.app.state.explainer, bundle, row, level, X)
+            suggestions = _suggest(request.app.state.explainer, bundle, row, level, X)
+        (action, reason) = suggestions[0]
+        second_action, second_reason = suggestions[1] if len(suggestions) > 1 else (None, None)
         metrics.CHURN_SCORE.labels(bundle.version).observe(score)
         metrics.PREDICTIONS.labels(level, bundle.version).inc()
-        metrics.record_business(row, level, action, bundle.version)
+        metrics.record_business(row, level, action, bundle.version, score)
         metrics.record_drift(row, score, bundle.reference, bundle.version)
         return PredictResponse(
             churn_score=score,
@@ -163,6 +165,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             model_version=bundle.version,
             suggested_action=action,
             main_reason=reason,
+            second_action=second_action,
+            second_reason=second_reason,
         )
 
     @app.post("/explain", response_model=ExplainResponse)

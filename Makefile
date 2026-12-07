@@ -10,7 +10,7 @@ export GIT_SHA
 
 .PHONY: setup data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model \
-	drift-backfill drift-demo retrain retrainer deploy-once
+	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly survival
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -69,6 +69,12 @@ profit:
 
 shap:
 	$(BIN)/python scripts/shap_report.py
+
+anomaly:
+	$(BIN)/python scripts/try_anomaly.py
+
+survival:
+	$(BIN)/python scripts/survival_curve.py
 
 demo-warmup:
 	DURATION=600 bash scripts/demo_traffic.sh

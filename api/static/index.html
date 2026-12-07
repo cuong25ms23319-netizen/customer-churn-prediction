@@ -197,7 +197,10 @@ function summaryHtml(id, pred) {
         <div class="note">Ngưỡng gắn cờ ${(pred.threshold * 100).toFixed(0)}% · model ${pred.model_version}</div>
       </div>
     </div>
-    <div class="action"><b>Hành động đề xuất:</b> ${pred.suggested_action}<div class="note">${why}</div></div>`;
+    <div class="action"><b>Hành động đề xuất:</b> ${pred.suggested_action}<div class="note">${why}</div>
+      ${pred.second_action ? `<div style="margin-top:6px"><b>Có thể thêm:</b> ${pred.second_action}
+        <span class="note">(lý do tiếp theo: ${pred.second_reason})</span></div>` : ""}
+    </div>`;
 }
 
 // Waterfall: từ mức trung bình (base) cộng dần từng đóng góp tới điểm của khách (logit)

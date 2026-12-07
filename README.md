@@ -3,7 +3,7 @@
 Predict which telco customers are likely to churn, explain the score, suggest a retention action,
 and run it as a monitored, versioned service: E00 baseline + 4 experiments, one FastAPI service,
 one Docker Compose stack (api, mlflow, prometheus, grafana + `trainer` profile), one CI/CD pipeline,
-one Grafana dashboard. Build contract: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+one Grafana dashboard.
 
 ## Problem
 
@@ -99,6 +99,36 @@ only 20% stay, the best threshold moves to 0.42 and earns $9,495 vs $6,487 at 0.
 illustrative and the numbers are optimistic (threshold and calibration were fitted on the same
 split).
 
+**Compared with published work.** Studies on the same IBM Telco data with a clean train/test
+split usually report ROC-AUC around 0.84–0.85; ours is 0.846 (validation) and 0.837 (test).
+Results above 0.9 usually come from oversampling (SMOTE) before the split or from leakage. Profit
+as the selection criterion follows the churn literature (EMPC: Verbraken et al., IEEE TKDE 2013;
+ProfTree: Höppner et al., EJOR 2020); we use a simpler fixed-cost version.
+
+**Tried and not used.**
+
+- Churn as anomaly detection (`make anomaly`, `reports/anomaly_baselines.md`): One-Class SVM,
+  Isolation Forest and an autoencoder trained on non-churners only reach validation ROC-AUC
+  0.41–0.51 vs 0.846 for XGBoost. Churners are not unusual customers: new month-to-month
+  customers are common and often leave.
+- SMOTE: not used; the threshold and Platt calibration already handle the 26% churn rate.
+
+**How long customers stay** (`make survival`, `reports/survival.md`, Kaplan–Meier on the train
+split): 69% of month-to-month customers are still there after 12 months and 57% after 24; one- and
+two-year contracts stay at 98–100%. This supports "offer a longer contract" as the main action.
+Descriptive only: the data is a single snapshot.
+
+**Campaign view.** The Executive dashboard row "Is a retention campaign worth it?" applies the
+same cost assumptions (`src/churn/campaign.py`) to every customer scored: customers to call, cost,
+expected revenue kept and expected profit. `/predict` also returns a second action
+(`second_action`, `second_reason`) when a second actionable reason raises the risk.
+
+**Presentation notebook:** [`notebooks/churn_story.ipynb`](notebooks/churn_story.ipynb) tells the
+story above in Vietnamese from the saved reports (no retraining, test split not re-scored).
+
+**Future work.** The actions are hypotheses. Measuring them needs an A/B test (call half of the
+high-risk customers) and then an uplift model that targets the customers a call actually changes.
+
 ## Tests and coverage
 
 `make test` runs ~200 offline tests (unit, data, model, integration) on synthetic fixture bundles
@@ -132,11 +162,9 @@ no CUDA wheels.
   `churn_suggested_actions_total{action,risk_level}`, `model_validation_metric{metric}`.
 - Evidence screenshots: `docs/evidence/`. Measured fire / resolve times:
   [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Load test: [reports/load_test.md](reports/load_test.md)
-  (p95 92.7 ms with SHAP-based actions, 84.2 ms before; 0 errors).
+  (p95 83.2 ms with SHAP-based actions on 2026-12-07; earlier runs 84–93 ms; 0 errors).
 
 ## MLOps automation
-
-Details and design: [docs/MLOPS_NEXT_PLAN.md](docs/MLOPS_NEXT_PLAN.md).
 
 | Piece | How | Run |
 | --- | --- | --- |
@@ -156,8 +184,9 @@ make switch VERSION=v1     # checks models/v1/metadata.json, rewrites .env, rest
 ```
 
 Code rollback: set `IMAGE_TAG=<previous sha>` in `.env` and `docker compose up -d --wait api`.
-Never export `MODEL_VERSION` in the shell; `.env` is the release manifest. Production deploy is
-manual; `.github/workflows/deploy.yml` is a rehearsal on a hosted runner.
+Never export `MODEL_VERSION` in the shell; `.env` is the release manifest. After every release,
+`release.yml` runs `.github/workflows/deploy.yml` as a rehearsal on a hosted runner (pull the new
+image, start it, smoke test it); the deploy PR is opened only if the rehearsal passes.
 
 ## Limitations
 
@@ -168,7 +197,7 @@ manual; `.github/workflows/deploy.yml` is a rehearsal on a hosted runner.
 - Single container: a few seconds of downtime on a model switch.
 - No auth/TLS; no cross-field request validation.
 - Automatic deploy targets the single host running Compose (pull agent); there is no separate
-  production cluster. `deploy.yml` remains a rehearsal on a hosted runner.
+  production cluster. `deploy.yml` is a rehearsal on a hosted runner, not a real deploy.
 - Drift is measured on inputs and scores only; accuracy after serving needs labels we do not get.
 - The public dataset never changes, so retraining is demonstrated with sample files in
   `data/incoming/` built from training rows.

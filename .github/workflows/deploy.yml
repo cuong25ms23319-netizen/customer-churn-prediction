@@ -1,7 +1,17 @@
-# Deploy rehearsal on a hosted runner. Production deploy is manual (see README).
+# Deploy rehearsal on a hosted runner: pull the published image, start it, smoke test it.
+# Runs after every release (release.yml) and can be started by hand. Production deploy goes
+# through the deploy PR and the host's deploy agent (see README).
 name: deploy
 
 on:
+  workflow_call:
+    inputs:
+      image_tag:
+        type: string
+        required: true
+      model_version:
+        type: string
+        default: test-fixture-mlp
   workflow_dispatch:
     inputs:
       image_tag:

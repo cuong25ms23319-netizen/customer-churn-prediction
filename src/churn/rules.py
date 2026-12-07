@@ -1,6 +1,6 @@
 """Retention suggestions.
 
-Preferred: pick the action from the customer's main SHAP reason (`action_from_reasons`).
+Preferred: pick the action from the customer's main SHAP reason (`actions_from_reasons`).
 Fallback: the fixed rules in `suggest_action` (first match wins), used when the model has no fast
 explainer (MLP) or no actionable reason pushes the risk up.
 """
@@ -28,16 +28,20 @@ REASON_ACTIONS = {
 }
 
 
-def action_from_reasons(reasons) -> tuple[str, str] | None:
-    """(action, feature) for the strongest actionable reason that raises the risk, or None.
+def actions_from_reasons(reasons, limit: int = 2) -> list[tuple[str, str]]:
+    """Up to `limit` different (action, feature) pairs, strongest reason first.
 
-    `reasons` is (feature, shap) pairs sorted by |shap|, so the first positive match is the
-    largest one.
+    `reasons` is (feature, shap) pairs sorted by |shap|. Only reasons that raise the risk and that
+    the company can act on count; two reasons with the same action count once.
     """
+    picked: list[tuple[str, str]] = []
     for feature, value in reasons:
-        if value > 0 and feature in REASON_ACTIONS:
-            return REASON_ACTIONS[feature], feature
-    return None
+        action = REASON_ACTIONS.get(feature)
+        if value > 0 and action and action not in [a for a, _ in picked]:
+            picked.append((action, feature))
+            if len(picked) == limit:
+                break
+    return picked
 
 
 def suggest_action(row: dict, level: str, rule_params: dict) -> str:
