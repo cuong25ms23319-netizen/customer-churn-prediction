@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from api import metrics
+from api.customers import customer_fields, load_customers, score_customers
 from api.schemas import CustomerFeatures, ExplainResponse, PredictResponse, ReadyResponse
 from api.settings import Settings
 from churn.bundle import Bundle, encode, load_bundle, predict_proba_encoded, risk_level
@@ -120,6 +121,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.bundle = None
     app.state.load_error = "not started"
+    app.state.customers = None
+    app.state.customer_scores = None  # (model version, rows)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     metrics.install(app)
 
@@ -177,6 +180,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.error("explainer failed: %s", type(exc).__name__)
             raise HTTPException(status_code=503, detail="explainer failed") from exc
         return ExplainResponse(model_version=bundle.version, **payload)
+
+    def get_customers() -> pd.DataFrame:
+        path = settings.customers_csv
+        if path is None or not path.is_file():
+            raise HTTPException(status_code=404, detail="customer list not configured")
+        if app.state.customers is None:
+            app.state.customers = load_customers(path)
+        return app.state.customers
+
+    @app.get("/customers", include_in_schema=False)
+    def customers_list(bundle: BundleDep) -> list[dict]:
+        """Every customer with score and risk level, highest risk first (cached per model)."""
+        customers = get_customers()
+        cached = app.state.customer_scores
+        if cached is None or cached[0] != bundle.version:
+            with _INFER_LOCK:
+                cached = (bundle.version, score_customers(bundle, customers))
+            app.state.customer_scores = cached
+        return cached[1]
+
+    @app.get("/customers/{customer_id}", include_in_schema=False)
+    def customer_detail(customer_id: str) -> dict:
+        fields = customer_fields(get_customers(), customer_id)
+        if fields is None:
+            raise HTTPException(status_code=404, detail="customer not found")
+        return fields
 
     @app.get("/ui", include_in_schema=False)
     def ui() -> FileResponse:

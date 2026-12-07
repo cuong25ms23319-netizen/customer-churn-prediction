@@ -21,7 +21,7 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | # | Action | Command | Expect | Backup |
 | --- | --- | --- | --- | --- |
 | 1 | Predict | Swagger `POST /predict` with the example | `risk_level`, `suggested_action` | `evidence/NN-predict.png` |
-| 2 | Explain | Open http://localhost:8000/ui, click "Rủi ro cao" then "Thấp" | score, SHAP waterfall, suggested action; bars add up to the score | Swagger `POST /explain?top_k=5` |
+| 2 | Explain | Open http://localhost:8000/ui, click the "Rủi ro cao" card, click the top customer, open "Thử thay đổi", set Contract to One year, "Chấm lại" | list of 7,043 customers; score, action, main reason, SHAP waterfall; what-if shows the risk drop (7216-EWTRS: 87% → 66%) | Swagger `POST /explain?top_k=5` |
 | 3 | Promote | `make switch VERSION=v2` | `/ready` shows v2; dashboard panel 6 shows v2 | `evidence/NN-switch-v2.png` |
 | 4 | Rollback | `make switch VERSION=v1` | `/ready` shows v1; row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
 | 5 | ApiDown | `docker compose stop api`, wait, `docker compose start api` | alert pending then firing, then resolved | `evidence/NN-apidown.png` |

@@ -15,6 +15,7 @@ class Settings:
     model_version: str | None
     log_level: str = "INFO"
     git_sha: str = "local"
+    customers_csv: Path | None = None  # customer list for /ui; unset = list hidden
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -23,4 +24,7 @@ class Settings:
             model_version=os.environ.get("MODEL_VERSION") or None,
             log_level=os.environ.get("LOG_LEVEL", "INFO"),
             git_sha=git_sha(),
+            customers_csv=Path(os.environ["CUSTOMERS_CSV"])
+            if os.environ.get("CUSTOMERS_CSV")
+            else None,
         )

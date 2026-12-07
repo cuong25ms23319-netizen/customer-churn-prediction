@@ -14,10 +14,13 @@ services:
     environment:
       MODEL_VERSION: ${MODEL_VERSION:?set MODEL_VERSION in .env}
       MODELS_ROOT: /models
+      # Customer list shown on /ui (read-only)
+      CUSTOMERS_CSV: /data/telco.csv
       # One inference thread per request: avoids OpenMP oversubscription under concurrent load.
       OMP_NUM_THREADS: "1"
     volumes:
       - ./models:/models:ro
+      - ./data/raw:/data:ro
     ports:
       - "8000:8000"
     restart: unless-stopped

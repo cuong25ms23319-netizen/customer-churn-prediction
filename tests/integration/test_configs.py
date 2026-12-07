@@ -86,7 +86,7 @@ def test_compose():
         deps = svc.get("depends_on", [])
         assert "api" not in deps, name
     assert services["trainer"]["profiles"] == ["train"]
-    assert services["api"]["volumes"] == ["./models:/models:ro"]
+    assert services["api"]["volumes"] == ["./models:/models:ro", "./data/raw:/data:ro"]
 
 
 def test_env_example_keys():

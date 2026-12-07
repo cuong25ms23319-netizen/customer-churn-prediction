@@ -14,8 +14,12 @@ Input: 17 account and service fields of one customer. Output: calibrated `churn_
 `suggested_action` follows the customer's main SHAP reason (`main_reason`), e.g. a
 month-to-month contract leads to "Discuss a longer-term contract"; low-risk customers, MLP bundles
 and customers with no actionable reason fall back to the fixed rules in `src/churn/rules.py`.
-`/ui` is a one-page tool for the care team: score a customer and see the SHAP waterfall and the
-suggested action (it calls `/predict` and `/explain`, so its requests also show on the dashboards).
+`/ui` is the care-team page: every customer in a list, highest risk first, filterable by risk
+level and contract and searchable by ID. Clicking a customer shows the score, suggested action,
+main reason and SHAP waterfall, and a what-if form (change the contract or plan and re-score). The
+list comes from `GET /customers` (the CSV in `CUSTOMERS_CSV`, scored once per model version;
+gender, SeniorCitizen and Churn are never returned) and does not count in the business metrics; a
+click calls `/predict`, so it does.
 
 ## Quickstart
 

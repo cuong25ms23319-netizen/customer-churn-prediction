@@ -144,3 +144,39 @@ def test_predict_survives_broken_explainer(make_client, example, monkeypatch):
         r = c.post("/predict", json=example)
     assert r.status_code == 200
     assert r.json()["main_reason"] is None
+
+
+def test_customer_list(models_root, example, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+    from api.settings import Settings
+
+    header = "customerID,gender,SeniorCitizen," + ",".join(example) + ",Churn"
+    rows = []
+    for i, tenure in enumerate([1, 60]):
+        values = example | {"tenure": tenure, "TotalCharges": ""}  # blank total = new customer
+        rows.append(f"C-{i},Female,1," + ",".join(str(v) for v in values.values()) + ",No")
+    csv = tmp_path / "customers.csv"
+    csv.write_text("\n".join([header, *rows]) + "\n")
+
+    settings = Settings(
+        models_root=models_root, model_version="test-fixture-xgb", customers_csv=csv
+    )
+    with TestClient(create_app(settings)) as c:
+        listed = c.get("/customers").json()
+        detail = c.get("/customers/C-0").json()
+        missing = c.get("/customers/nope").status_code
+
+    assert {r["customerID"] for r in listed} == {"C-0", "C-1"}
+    scores = [r["churn_score"] for r in listed]
+    assert scores == sorted(scores, reverse=True)  # highest risk first
+    for r in listed:  # audit and label columns never leave the API
+        assert not {"gender", "SeniorCitizen", "Churn"} & set(r)
+    assert set(detail) == set(example)
+    assert detail["TotalCharges"] == 0.0
+    assert missing == 404
+
+
+def test_customer_list_not_configured(client):
+    assert client.get("/customers").status_code == 404
