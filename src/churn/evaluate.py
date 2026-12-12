@@ -255,7 +255,7 @@ def fairness_markdown(table: pd.DataFrame, title: str, note: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-# --------------------------------------------------------------------------- one-time test run
+# One-time test run
 
 TARGETS = {"brier_max": 0.145, "brier_skill_min": 0.25, "lift_at_10_min": 2.5}
 

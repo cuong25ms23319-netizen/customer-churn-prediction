@@ -191,7 +191,7 @@ def describe(client=None) -> list[dict]:
     return sorted(rows, key=lambda r: r["version"])
 
 
-# --------------------------------------------------------------------------- cli
+# Command line
 
 
 def main(argv: list[str] | None = None) -> int:

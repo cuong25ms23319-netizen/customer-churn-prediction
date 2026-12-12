@@ -133,7 +133,7 @@ def load_reference(bundle_dir: Path) -> dict | None:
     return json.loads(path.read_text())
 
 
-# --------------------------------------------------------------------------- cli
+# Command line
 
 
 def _backfill(version: str, config: Path, models_root: Path) -> int:

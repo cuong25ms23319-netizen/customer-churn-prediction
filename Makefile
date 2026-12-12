@@ -94,7 +94,7 @@ promtest:
 freeze:
 	docker compose run --rm --no-deps api pip freeze > constraints.txt
 
-# ---- model registry (MLflow) ------------------------------------------------------------------
+# Model registry (MLflow)
 TRAINER := docker compose --profile train run --rm trainer
 
 registry:
@@ -111,7 +111,7 @@ promote:
 fetch-model:
 	$(TRAINER) python -m churn.registry fetch --alias $(or $(ALIAS),champion)
 
-# ---- drift ------------------------------------------------------------------------------------
+# Drift
 drift-backfill: VERSION ?= v1
 drift-backfill:
 	$(TRAINER) python -m churn.drift backfill --version $(VERSION)
@@ -119,7 +119,7 @@ drift-backfill:
 drift-demo:
 	$(BIN)/python scripts/drift_traffic.py --mode $(or $(MODE),drift) --n $(or $(N),600)
 
-# ---- retrain and deploy automation ------------------------------------------------------------
+# Retrain and deploy automation
 retrain: ops-dirs
 	$(TRAINER) python -m churn.retrain run $(if $(FORCE),--force)
 

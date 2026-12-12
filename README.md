@@ -54,8 +54,69 @@ fetch-model drift-backfill drift-demo retrain retrainer deploy-once` (see MLOps 
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (component and `/predict` sequence diagrams, bundle
-contract, release model). Code: `src/churn` (data, features, train, evaluate, bundle, explain,
-rules), `api/` (FastAPI app), `monitoring/`, `scripts/`, `.github/workflows/`.
+contract, release model).
+Interactive system diagram (open in a browser; click a component or a flow):
+[docs/presentation/system_architecture.html](docs/presentation/system_architecture.html).
+
+## Project structure
+
+```text
+.
+├── src/churn/              training and model code (installed as the `churn` package)
+│   ├── data.py             load the raw CSV, validate it, fixed train/val/test split
+│   ├── features.py         the 3 engineered features and the encoder, shared with the API
+│   ├── train.py            experiments E00–E04, champion choice, quality gate, bundle export
+│   ├── evaluate.py         calibration, threshold, bootstrap CIs, fairness, the one-time test run
+│   ├── bundle.py           save / load / score a model bundle (models/<version>/)
+│   ├── explain.py          SHAP on the log-odds scale
+│   ├── rules.py            suggested action from the main SHAP reason
+│   ├── campaign.py         retention campaign costs (profit report and executive dashboard)
+│   ├── registry.py         MLflow registry: register, promote, fetch by alias
+│   ├── drift.py            reference profile and PSI
+│   ├── retrain.py          weekly retrain job; produces a challenger, never promotes it
+│   ├── ops_status.py       retrain / deploy status exported to Prometheus
+│   ├── synthetic.py        fake data and fixture bundles for tests
+│   └── config.py           read the YAML configs
+├── api/                    FastAPI service
+│   ├── main.py             /health /ready /predict /explain /customers /ui /metrics
+│   ├── schemas.py          request and response models
+│   ├── metrics.py          Prometheus metrics (HTTP, business, drift)
+│   ├── customers.py        customer list behind /ui
+│   ├── settings.py         environment settings
+│   └── static/index.html   care-team page (/ui)
+├── configs/                train.yaml (experiments), schema.yaml (data contract), fixture.yaml
+├── data/                   manifest.json pins the dataset hash; raw/ is filled by `make data`
+├── splits/split_v1.json    frozen row ids of the train / val / test split
+├── models/                 trained bundles (not in git; `make train` or `make fetch-model`)
+├── scripts/                one-off and operational scripts
+│   ├── download_data.py    fetch the IBM CSV and check its hash
+│   ├── profit_curve.py     threshold by profit          ─┐
+│   ├── survival_curve.py   Kaplan–Meier by contract       │ analysis reports,
+│   ├── shap_report.py      SHAP summary and senior gap    │ validation data only
+│   ├── try_anomaly.py      E05 autoencoder, E06 OC-SVM  ─┘
+│   ├── build_dashboard.py  generate the Grafana dashboard JSON
+│   ├── score_portfolio.py  score every customer through the API (executive dashboard)
+│   ├── load_test.py        p95 latency check
+│   ├── drift_traffic.py    normal or shifted traffic for the drift demo
+│   ├── switch_model.sh     change the served model version (manual rollback)
+│   ├── deploy_agent.sh     pull-based deploy with automatic rollback
+│   └── smoke.sh, demo_traffic.sh, make_*.py
+├── monitoring/
+│   ├── prometheus/         scrape config, alert and PSI rules, rule tests
+│   └── grafana/            provisioning and the two dashboards
+├── deploy/production.env   desired production state (image tag, model alias)
+├── tests/                  unit, data, model, integration, ops; real/ needs the real CSV
+├── reports/                experiment tables, metrics, fairness, load test, figures
+├── notebooks/              churn_story.ipynb, the data story
+├── docs/
+│   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION_PROPOSAL.md
+│   ├── evidence/           Grafana screenshots used in this README
+│   └── presentation/       slides, MLflow flow diagrams, Q&A
+├── .github/workflows/      ci.yml (lint, tests, image smoke), release.yml (publish image),
+│                           deploy.yml (deploy rehearsal)
+├── Dockerfile, docker-compose.yml, Makefile
+└── requirements.txt, requirements-dev.txt, constraints.txt, pyproject.toml
+```
 
 ## Results
 

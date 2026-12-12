@@ -87,7 +87,7 @@ class ExperimentResult:
         return self.val_logits[self.export_seed]
 
 
-# --------------------------------------------------------------------------- models
+# Models
 
 
 def train_dummy(X, y) -> DummyClassifier:
@@ -208,7 +208,7 @@ def predict_logit(model, X: np.ndarray) -> np.ndarray:
     raise TypeError(f"unsupported model {type(model).__name__}")
 
 
-# --------------------------------------------------------------------------- experiments
+# Experiments
 
 
 def _evaluate(exp_id: str, logits: np.ndarray, y_val: np.ndarray, cfg: dict):
@@ -348,7 +348,7 @@ def feature_ablation(train_df, val_df, cfg, schema) -> dict:
     return out
 
 
-# --------------------------------------------------------------------------- bundle
+# Bundle export
 
 
 @dataclass
@@ -517,7 +517,7 @@ def build_bundle(
     ).path
 
 
-# --------------------------------------------------------------------------- reports
+# Reports
 
 
 def _fmt(x) -> str:
@@ -650,7 +650,7 @@ def write_reports(out: TrainOutput, train_df, val_df, cfg, schema, reports_dir: 
     plt.close(fig)
 
 
-# --------------------------------------------------------------------------- mlflow
+# MLflow logging
 
 
 def _log_mlflow(out: TrainOutput, cfg: dict, model: str) -> str | None:
@@ -698,7 +698,7 @@ def _log_mlflow(out: TrainOutput, cfg: dict, model: str) -> str | None:
     return champion_run
 
 
-# --------------------------------------------------------------------------- cli
+# Command line
 
 
 def main(argv: list[str] | None = None) -> int:

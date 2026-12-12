@@ -9,9 +9,9 @@ from churn.bundle import Bundle, encode, predict_proba
 from churn.evaluate import logit
 from churn.features import ENGINEERED, MODEL_COLUMNS, add_features
 
-# The plan's default is "gradient" (GradientExplainer, nsamples=200). On the pinned versions its
-# Monte-Carlo residual on the MLP fixture was a median 0.13 logit (> the 0.1 test bound), so per the
-# plan's fallback rule the MLP uses PermutationExplainer(seed=42), which is exactly additive.
+# GradientExplainer (nsamples=200) was tried first for the MLP, but on the pinned versions its
+# Monte-Carlo error on the fixture was a median 0.13 logit, above the 0.1 the tests allow.
+# PermutationExplainer(seed=42) is exactly additive, so the MLP uses that instead.
 MLP_EXPLAINER = "permutation"
 NOTE = "Model contributions on the log-odds scale; not causes."
 

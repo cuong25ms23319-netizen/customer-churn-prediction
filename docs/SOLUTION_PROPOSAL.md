@@ -2,13 +2,13 @@
 
 Nov 29, 2026 · @cuong
 
-DDM501 – AI in Production · Topic 3 · 4 tuần · 3–4 thành viên · Trạng thái: đề xuất, chưa triển khai
+DDM501 – AI in Production · Topic 3 · 4 tuần · 3–4 thành viên · Trạng thái: bản đề xuất ban đầu (đã triển khai, kết quả thực tế xem README.md)
 
 ## Tóm tắt
 
 Hệ thống nhận hồ sơ một khách hàng viễn thông và trả về điểm rủi ro churn, mức rủi ro, các yếu tố ảnh hưởng và một gợi ý hành động cho nhân viên chăm sóc. Toàn bộ chạy trên một máy bằng Docker Compose với 4 service: API, MLflow, Prometheus, Grafana.
 
-Bản này là SOLUTION_PROPOSAL.md sau khi được hai agent (Data Scientist, MLOps) review; các thay đổi và lý do nằm ở mục "Kết quả review". Sáu quyết định chính:
+Bản này đã được review chéo theo hai vai trò Data Scientist và MLOps; các thay đổi và lý do nằm ở mục "Kết quả review". Sáu quyết định chính:
 
 - Model: so sánh Logistic Regression, XGBoost và một MLP nhỏ (PyTorch). Chọn model theo số liệu trên validation, không mặc định chọn Deep Learning.
 - Lệch lớp (26,5% churn): class weight, tune threshold trên validation, calibration. Không SMOTE.
@@ -260,7 +260,7 @@ monitoring/prometheus/{prometheus.yml,alerts.yml}
 monitoring/grafana/{provisioning/,dashboards/churn-api.json}
 .github/workflows/{ci,release,deploy}.yml
 Dockerfile  docker-compose.yml  requirements.txt  .env.example
-README.md  ARCHITECTURE.md  CONTRIBUTING.md  SOLUTION_PROPOSAL.md  docs/RELEASES.md
+README.md  ARCHITECTURE.md  CONTRIBUTING.md  docs/{SOLUTION_PROPOSAL,RELEASES}.md
 ```
 
 ```bash
@@ -342,9 +342,9 @@ Bài trình bày 19 phút: bài toán (2) · kiến trúc (3) · so sánh model 
 | Fairness không kết luận được | Gộp validation + test; báo CI; viết "không kết luận" thay vì bịa |
 | Demo trục trặc | Backup screenshot và log; tập demo 2 lần ở tuần 4; phân biệt backup với live |
 
-## Kết quả review của hai agent
+## Kết quả review
 
-Hai agent tìm ra 16 điểm cần sửa; 14 thay đổi đã được đưa vào bản này (AP-based targets, class weight cho mọi model, `charge_ratio` thay `tenure_group`, MLP 3 seed + bootstrap CI, Platt calibration bắt buộc, fairness trên val+test gộp, 7 check validation, SHAP explainer chốt theo model, model bundle theo `MODEL_VERSION`, `/ready` trả version + gauge `model_info`, thêm metric model và alert `HighErrorRate`, fixture bundle synthetic trong CI, service `trainer` cùng image, walking skeleton + p95 < 100 ms + runbook rollback).
+Review chéo (Data Scientist, MLOps) tìm ra 16 điểm cần sửa; 14 thay đổi đã được đưa vào bản này (AP-based targets, class weight cho mọi model, `charge_ratio` thay `tenure_group`, MLP 3 seed + bootstrap CI, Platt calibration bắt buộc, fairness trên val+test gộp, 7 check validation, SHAP explainer chốt theo model, model bundle theo `MODEL_VERSION`, `/ready` trả version + gauge `model_info`, thêm metric model và alert `HighErrorRate`, fixture bundle synthetic trong CI, service `trainer` cùng image, walking skeleton + p95 < 100 ms + runbook rollback).
 
 Bỏ hoặc hoãn: hyperparameter search, SMOTE, embedding, autoencoder/one-class, isotonic calibration, Postgres, drift worker, Streamlit, batch endpoint, Alertmanager, auto-retraining, auth/TLS (ghi vào limitations).
 
