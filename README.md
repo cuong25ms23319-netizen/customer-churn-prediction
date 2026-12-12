@@ -62,13 +62,19 @@ rules), `api/` (FastAPI app), `monitoring/`, `scripts/`, `.github/workflows/`.
 Validation split (n = 1056), official `v1` run (`make train VERSION=v1` in the trainer container,
 2026-12-01, `reports/metrics_val.json`). Brier is in-sample (Platt fitted on the same split).
 
-| Exp | Model | Val AP | Val ROC-AUC | Val F1 @ threshold | Lift@10% | Test AP (95% CI) |
+| Exp | Model (imbalance handling) | Val AP | Val ROC-AUC | Val F1 @ threshold | Lift@10% | Test AP (95% CI) |
 | --- | --- | --- | --- | --- | --- | --- |
 | E00 | prior baseline | 0.265 | 0.500 | n/a | 1.17 | 0.265 [0.238, 0.293] |
-| E01 | logistic regression | 0.641 | 0.839 | 0.628 | 2.63 | 0.649 [0.587, 0.703] |
-| E02 | XGBoost | 0.668 | 0.846 | 0.640 | 2.70 | **0.659 [0.601, 0.714]** |
-| E03 | MLP (3 seeds) | 0.656 ± 0.011 | 0.839 | 0.633 | 2.81 | 0.650 [0.592, 0.703] |
-| E04 | MLP + pos_weight (3 seeds) | 0.650 ± 0.009 | 0.835 | 0.626 | 2.81 | 0.652 [0.593, 0.705] |
+| E01 | logistic regression (class weight) | 0.641 | 0.839 | 0.628 | 2.63 | 0.649 [0.587, 0.703] |
+| E02 | XGBoost (scale_pos_weight) | 0.668 | 0.846 | 0.640 | 2.70 | **0.659 [0.601, 0.714]** |
+| E03 | MLP, standard BCE (3 seeds) | 0.656 ± 0.011 | 0.839 | 0.633 | 2.81 | 0.650 [0.592, 0.703] |
+| E04 | MLP, weighted BCE (3 seeds) | 0.650 ± 0.009 | 0.835 | 0.626 | 2.81 | 0.652 [0.593, 0.705] |
+| E05 | Autoencoder (reconstruction, research) | 0.283 | 0.502 | n/a | 1.00 | not run (test locked) |
+| E06 | One-Class SVM (one-class, research) | 0.282 | 0.506 | n/a | 1.21 | not run (test locked) |
+
+E05 and E06 are research experiments (`make anomaly`, `reports/anomaly_baselines.md`,
+`reports/experiments_research.csv`): trained on non-churners of the train split only, scored on
+validation, never on the locked test split. They did not replace the serving model.
 
 Champion rule: best validation AP, simplest model within 0.01 → E02 XGBoost (`models/v1`),
 threshold 0.321. `models/v2` is the E03 MLP (val AP 0.661, seed 42), kept for the promote /
@@ -107,9 +113,9 @@ ProfTree: Höppner et al., EJOR 2020); we use a simpler fixed-cost version.
 
 **Tried and not used.**
 
-- Churn as anomaly detection (`make anomaly`, `reports/anomaly_baselines.md`): One-Class SVM,
-  Isolation Forest and an autoencoder trained on non-churners only reach validation ROC-AUC
-  0.41–0.51 vs 0.846 for XGBoost. Churners are not unusual customers: new month-to-month
+- Churn as anomaly detection, E05 autoencoder and E06 One-Class SVM (`make anomaly`,
+  `reports/anomaly_baselines.md`): trained on non-churners only, they reach validation ROC-AUC
+  0.50–0.51 (Isolation Forest 0.41) vs 0.846 for XGBoost. Churners are not unusual customers: new month-to-month
   customers are common and often leave.
 - SMOTE: not used; the threshold and Platt calibration already handle the 26% churn rate.
 

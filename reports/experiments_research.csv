@@ -1,0 +1,5 @@
+experiment_id,model,method,ap,roc_auc,lift_at_10
+E02,XGBoost (v1),Scale Positive Weight,0.66834,0.845621,2.704043
+E05,Autoencoder,Reconstruction Learning,0.282643,0.50173,0.996226
+E06,One-Class SVM,One-Class Learning,0.282229,0.505661,1.209704
+-,Isolation Forest,Isolation (so sánh thêm),0.21558,0.405571,0.640431

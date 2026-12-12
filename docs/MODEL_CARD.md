@@ -24,8 +24,10 @@ used only for the fairness audit.
 
 - Inputs: 17 raw fields + 3 engineered (`total_services`, `support_services`, `charge_ratio`),
   one-hot / standardised to 45 float32 columns.
-- Experiments: E00 prior baseline + 4 experiments (E01 logistic regression, E02 XGBoost with
-  `scale_pos_weight`, E03 MLP, E04 MLP with `pos_weight`; MLPs over 3 seeds).
+- Experiments: E00 prior baseline + 4 experiments (E01 logistic regression with
+  `class_weight="balanced"`, E02 XGBoost with `scale_pos_weight`, E03 MLP with standard BCE, E04
+  MLP with weighted BCE (`pos_weight`); MLPs over 3 seeds). Two research experiments, E05
+  autoencoder and E06 One-Class SVM, are reported under "Approaches not used".
 - Selection: best validation AP on raw logits; the simplest model within 0.01 AP wins
   (LR < XGB < MLP). Platt scaling on validation logits; threshold = max F1 with recall >= 0.70 and
   precision >= 0.50.
@@ -88,8 +90,9 @@ evaluation follows EMPC (Verbraken et al., IEEE TKDE 2013) in a simpler fixed-co
 
 ## Approaches not used
 
-- Anomaly detection (`reports/anomaly_baselines.md`): One-Class SVM, Isolation Forest and an
-  autoencoder trained on non-churners reach validation ROC-AUC 0.41–0.51, near random.
+- E05 autoencoder (reconstruction error) and E06 One-Class SVM (`reports/anomaly_baselines.md`),
+  trained on non-churners only: validation AP 0.283 / 0.282, ROC-AUC 0.502 / 0.506, near random
+  (AP of random = 0.265). Not scored on the locked test split; the serving model stays E02.
 - SMOTE: not needed; threshold choice and calibration handle the 26% churn rate, and
   oversampling would distort the calibrated probabilities.
 
