@@ -72,6 +72,7 @@ Interactive system diagram (open in a browser; click a component or a flow):
 │   ├── rules.py            suggested action from the main SHAP reason
 │   ├── campaign.py         retention campaign costs (profit report and executive dashboard)
 │   ├── registry.py         MLflow registry: register, promote, fetch by alias
+│   ├── artifacts.py        model card, validation plots and reports attached to the MLflow run
 │   ├── drift.py            reference profile and PSI
 │   ├── retrain.py          weekly retrain job; produces a challenger, never promotes it
 │   ├── ops_status.py       retrain / deploy status exported to Prometheus
@@ -236,6 +237,7 @@ no CUDA wheels.
 | Piece | How | Run |
 | --- | --- | --- |
 | Model registry | MLflow registry `churn-model`; every bundle is a version; alias `champion` = what production serves, `challenger` = newest gated model. Fetch verifies golden rows. | `make registry`, `make promote MV=4 REASON="..."`, `make fetch-model` |
+| Run artifacts | Each champion run carries `model_card.md`, data lineage (source sha256, split, schema), config, validation plots (PR, calibration, confusion matrix, threshold sweep), SHAP, fairness and the locked test results. Training logs them; older runs are backfilled without retraining. | `make mlflow-artifacts VERSION=v1` |
 | Drift detection | Each bundle stores `reference.json` (training deciles, category shares, validation score distribution; aggregates only). The API counts requests into the same bins; Prometheus computes PSI per field. Measures input and score drift, not accuracy (no labels after serving). | `make drift-demo MODE=drift` (alert fires in ~2 min), `python -m churn.drift report --version v1 --csv <file>` |
 | Scheduled retrain | `retrainer` service (profile `ops`), Mondays 02:00 UTC. No-op unless `data/incoming/*.csv` changed. Quality gate vs the champion on the same validation set (AP within 0.01, senior FPR gap not worse by > 0.05, golden rows). Passing model becomes `challenger`; a person promotes. The test split stays locked. | `make retrainer`, `make retrain`, demo data: `python scripts/make_incoming_sample.py` |
 | Automatic deploy | GitOps, pull-based: `deploy/production.env` (image tag + model alias) on `main` is the desired state. `scripts/deploy_agent.sh` (cron, every 5 min) resolves the alias, recreates `api`, checks `/ready` and the smoke test, and rolls back on failure. `release.yml` can open the deploy PR (`AUTO_DEPLOY_PR=true`). | `make deploy-once`; cron line in the script header |

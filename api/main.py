@@ -214,7 +214,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/ui", include_in_schema=False)
     def ui() -> FileResponse:
         """One page for the care team: score, SHAP waterfall and suggested action."""
-        return FileResponse(STATIC_DIR / "index.html")
+        # no-cache: a redeploy must not leave the care team on a stale page
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 

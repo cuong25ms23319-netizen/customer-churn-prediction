@@ -9,7 +9,7 @@ GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
 .PHONY: setup data lint test test-real fixture train-local train evaluate-test build up down \
-	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model \
+	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly survival
 
 setup:
@@ -110,6 +110,13 @@ promote:
 
 fetch-model:
 	$(TRAINER) python -m churn.registry fetch --alias $(or $(ALIAS),champion)
+
+# Attach model card, plots and reports to the run a registered bundle points to (no retraining).
+# Runs from the host venv against the MLflow container; make mlflow-artifacts VERSION=v1
+mlflow-artifacts: VERSION ?= v1
+mlflow-artifacts:
+	MLFLOW_TRACKING_URI=$(or $(MLFLOW_TRACKING_URI),http://localhost:5001) \
+		$(BIN)/python -m churn.artifacts log --version $(VERSION)
 
 # Drift
 drift-backfill: VERSION ?= v1

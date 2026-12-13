@@ -698,6 +698,22 @@ def _log_mlflow(out: TrainOutput, cfg: dict, model: str) -> str | None:
     return champion_run
 
 
+def _log_full_artifacts(run_id: str | None, bundle_dir: Path, val_df, reports_dir: Path) -> None:
+    """Attach the model card, plots and reports to the champion run (see churn.artifacts)."""
+    import tempfile
+
+    from churn import artifacts
+    from churn.config import REPO_ROOT
+
+    if run_id is None:
+        return
+    manifest = REPO_ROOT / "data/manifest.json"
+    sha = json.loads(manifest.read_text())["sha256"] if manifest.exists() else None
+    with tempfile.TemporaryDirectory() as tmp:
+        artifacts.stage(bundle_dir, Path(tmp), reports_dir=reports_dir, val_df=val_df)
+        artifacts.log_to_run(run_id, Path(tmp), sha)
+
+
 # Command line
 
 
@@ -752,6 +768,9 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 4
 
+    if args.model == "auto":  # before MLflow logging, so the reports go into the run
+        write_reports(out, train_df, val_df, cfg, schema, Path(args.reports_dir))
+
     use_mlflow = bool(os.environ.get("MLFLOW_TRACKING_URI")) and not args.no_mlflow
     if use_mlflow:
         run_id = _log_mlflow(out, cfg, args.model)
@@ -763,13 +782,12 @@ def main(argv: list[str] | None = None) -> int:
 
         with mlflow.start_run(run_id=run_id):
             mlflow.log_artifacts(str(out.path), artifact_path="bundle")
+        _log_full_artifacts(run_id, out.path, val_df, Path(args.reports_dir))
         from churn import registry
 
         mv = registry.register(out.path, run_id)
         registry.set_alias("challenger", mv.version, f"trained {args.version}")
         print(f"registered {registry.MODEL_NAME} version {mv.version} as challenger")
-    if args.model == "auto":
-        write_reports(out, train_df, val_df, cfg, schema, Path(args.reports_dir))
 
     for res in out.results.values():
         print(

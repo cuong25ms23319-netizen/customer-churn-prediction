@@ -3,315 +3,671 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Churn – danh sách khách hàng</title>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1f2328; font-size: 14px; }
-  header { background: #1f2a44; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
-  header h1 { margin: 0; font-size: 18px; }
-  header span { font-size: 12px; opacity: .8; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px 24px 0; }
-  .kpi { background: #fff; border: 1px solid #dde1e6; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
-  .kpi b { display: block; font-size: 24px; }
-  .kpi.active { outline: 2px solid #2a6fdb; }
-  main { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.1fr); gap: 16px; padding: 16px 24px; }
-  .card { background: #fff; border: 1px solid #dde1e6; border-radius: 8px; padding: 14px; }
-  h2 { font-size: 15px; margin: 0 0 10px; }
-  .filters { display: flex; gap: 8px; margin-bottom: 8px; }
-  .filters input, .filters select { padding: 6px; font-size: 13px; }
-  .filters input { flex: 1; }
-  .list { max-height: calc(100vh - 250px); overflow-y: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; position: sticky; top: 0; background: #fff; border-bottom: 1px solid #dde1e6; padding: 6px; }
-  td { padding: 6px; border-bottom: 1px solid #f0f1f3; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: #f0f4fb; }
-  tbody tr.selected { background: #dbe7fb; }
-  .count { font-size: 12px; color: #57606a; margin-top: 6px; }
-  .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; color: #fff; white-space: nowrap; }
-  .high { background: #d1495b; } .medium { background: #e09f3e; } .low { background: #3a8d5c; }
-  .result { display: flex; gap: 16px; align-items: center; }
-  .big { font-size: 36px; font-weight: 600; }
-  .action { margin-top: 10px; padding: 10px; background: #f0f4fb; border-radius: 6px; }
-  .note { font-size: 12px; color: #57606a; }
-  .row { display: grid; grid-template-columns: 220px 1fr 56px; align-items: center; font-size: 13px; height: 26px; }
-  .track { position: relative; height: 16px; }
-  .bar { position: absolute; height: 16px; border-radius: 3px; }
-  .up { background: #d1495b; } .down { background: #2a6fdb; } .total { background: #57606a; }
-  .zero { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed #8c959f; }
-  .info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; font-size: 12px; margin-top: 10px; }
-  .info span { color: #57606a; }
-  details { margin-top: 12px; }
-  summary { cursor: pointer; font-weight: 600; }
-  .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; margin-top: 8px; }
-  .form label { font-size: 11px; color: #57606a; }
-  .form select, .form input { width: 100%; padding: 4px; font-size: 12px; }
-  button { padding: 7px 12px; border: 0; border-radius: 6px; background: #2a6fdb; color: #fff; cursor: pointer; margin-top: 10px; }
-  .whatif { margin-top: 8px; font-size: 13px; }
-  .error { color: #d1495b; }
-  .section { margin-top: 14px; }
+/* Self-contained on purpose: no CDN, so the page works on an offline demo box. */
+:root{
+  --bg:#f4f6f8;--panel:#fff;--ink:#0f1f2b;--body:#3d4b55;--muted:#6b7884;--line:#e2e7eb;--soft:#f0f4f7;
+  --brand:#0b5d63;--brand-ink:#fff;--focus:#2f6fde;
+  --high:#c8364a;--high-bg:#fbe9ec;--medium:#b9690f;--medium-bg:#fdf1e2;--low:#22825a;--low-bg:#e5f4ec;
+  --up:#c8364a;--down:#2f6fde;
+  --shadow:0 1px 2px rgba(15,31,43,.06),0 2px 8px rgba(15,31,43,.04);
+  --r:10px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c151c;--panel:#121e27;--ink:#e6edf2;--body:#b5c1ca;--muted:#83919c;--line:#22313c;--soft:#172631;
+  --brand:#2bb3b9;--brand-ink:#05282b;--focus:#7aa7ff;
+  --high:#ff7385;--high-bg:#3a1a21;--medium:#f2a54a;--medium-bg:#3a2a16;--low:#4fd197;--low-bg:#123327;
+  --up:#ff7385;--down:#7aa7ff;--shadow:none;
+}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12.5px}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;padding:0 20px;height:56px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;flex:none}
+.top h1{font-size:15px;margin:0;font-weight:650;white-space:nowrap}
+.top .sub{font-size:12px;color:var(--muted);white-space:nowrap}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--body);white-space:nowrap;background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--low)}.dot.bad{background:var(--high)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:13px;font-weight:550;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn svg,.ico{width:16px;height:16px;flex:none}
+.iconbtn{width:34px;padding:0;justify-content:center}
+
+.page{max-width:1600px;margin:0 auto;padding:18px 20px 28px}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);text-align:left;cursor:pointer;position:relative}
+.kpi:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+.kpi[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.kpi.static{cursor:default}.kpi.static:hover{border-color:var(--line)}
+.kpi .lbl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.kpi .val{font-size:26px;font-weight:650;margin-top:2px;letter-spacing:-.01em}
+.kpi .foot{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi .meter{height:4px;border-radius:2px;background:var(--soft);margin-top:8px;overflow:hidden}
+.kpi .meter i{display:block;height:100%}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}
+
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,500px);gap:14px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card-h h2{font-size:14px;margin:0;font-weight:650}
+.card-b{padding:14px}
+
+/* toolbar */
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1 1 220px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search input{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px 0 32px;font-size:13.5px}
+select.sel{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 28px 0 10px;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:34px}
+.seg button{border:0;background:var(--panel);padding:0 11px;font-size:13px;cursor:pointer;border-right:1px solid var(--line);display:inline-flex;align-items:center;gap:6px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--soft);font-weight:650}
+
+/* table */
+.tbl-wrap{overflow:auto;max-height:calc(100vh - 330px);min-height:320px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+thead th{position:sticky;top:0;background:var(--panel);z-index:1;text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--ink)}
+th .arr{opacity:.35;margin-left:3px}th[aria-sort=ascending] .arr,th[aria-sort=descending] .arr{opacity:1;color:var(--ink)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--soft)}
+tbody tr[aria-selected=true] td{background:color-mix(in srgb,var(--brand) 11%,var(--panel))}
+tbody tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+td.r,th.r{text-align:right}
+.scorecell{display:flex;align-items:center;gap:8px;min-width:120px}
+.scorebar{flex:1;height:6px;border-radius:3px;background:var(--soft);overflow:hidden;min-width:50px}
+.scorebar i{display:block;height:100%;border-radius:3px}
+.badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.high{color:var(--high);background:var(--high-bg)}
+.badge.medium{color:var(--medium);background:var(--medium-bg)}
+.badge.low{color:var(--low);background:var(--low-bg)}
+.badge .sw{background:currentColor}
+.foot-row{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.foot-row .sp{flex:1}
+.pager{display:flex;align-items:center;gap:6px}
+.pager .btn{height:30px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.skel{height:12px;border-radius:4px;background:linear-gradient(90deg,var(--soft),color-mix(in srgb,var(--soft) 50%,var(--line)),var(--soft));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+
+/* distribution */
+.dist{display:flex;align-items:flex-end;gap:2px;height:46px;flex:1 1 220px;min-width:180px}
+.dist i{flex:1;border-radius:2px 2px 0 0;min-height:1px}
+
+/* detail */
+.detail{position:sticky;top:70px}
+.detail .card-b{max-height:calc(100vh - 140px);overflow:auto}
+.d-head{display:flex;align-items:flex-start;gap:12px}
+.d-head h2{font-size:18px;margin:0;font-family:var(--mono);font-weight:600}
+.d-head .sp{flex:1}
+.gauge{display:flex;align-items:center;gap:16px;margin:14px 0 4px}
+.gauge svg{width:112px;height:66px;flex:none}
+.gauge .big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.section{margin-top:18px}
+.section h3{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.section h3 .sp{flex:1}
+.action{border:1px solid var(--line);border-radius:8px;padding:11px 12px;display:flex;gap:10px;align-items:flex-start;background:var(--soft)}
+.action+.action{margin-top:8px}
+.action .n{width:22px;height:22px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;margin-top:1px}
+.action.second .n{background:var(--panel);color:var(--brand);border:1px solid var(--brand)}
+.action b{display:block;font-weight:600}
+.action small{color:var(--muted);font-size:12px}
+.wf .row{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr) 52px;gap:8px;align-items:center;height:26px;font-size:12.5px}
+.wf .row .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf .row .lab code{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.wf .track{position:relative;height:14px}
+.wf .bar{position:absolute;top:0;height:14px;border-radius:3px}
+.wf .up{background:var(--up)}.wf .down{background:var(--down)}.wf .tot{background:var(--muted)}
+.wf .zero{position:absolute;top:-5px;bottom:-5px;border-left:1px dashed var(--muted);opacity:.6}
+.wf .row.total{font-weight:650;border-top:1px solid var(--line);margin-top:4px;padding-top:4px;height:30px}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.info div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.info span{color:var(--muted)}
+.info b{font-weight:550;text-align:right}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.form label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.form select,.form input{height:32px;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:0 8px;font-size:13px;color:var(--ink);width:100%}
+.form .changed select,.form .changed input{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.wi-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.wi-res{margin-top:12px;border-radius:8px;padding:12px;border:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.wi-res .from,.wi-res .to{font-size:22px;font-weight:700}
+.delta{font-weight:650;padding:2px 8px;border-radius:6px;font-size:13px}
+.delta.good{color:var(--low);background:var(--low-bg)}.delta.bad{color:var(--high);background:var(--high-bg)}.delta.flat{color:var(--muted);background:var(--soft)}
+details.wi>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--muted)}
+details.wi>summary::-webkit-details-marker{display:none}
+details.wi>summary .chev{transition:transform .15s}
+details.wi[open]>summary .chev{transform:rotate(90deg)}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.error{border:1px solid var(--high);background:var(--high-bg);color:var(--high);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.placeholder{padding:48px 20px;text-align:center;color:var(--muted)}
+.placeholder svg{width:40px;height:40px;opacity:.5;margin-bottom:8px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--panel)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+.toast.on{opacity:1}
+.closebtn{display:none}
+
+@media (max-width:1100px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .detail{position:fixed;inset:0 0 0 auto;width:min(520px,100%);top:0;z-index:30;border-radius:0;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}
+  .detail.open{transform:none;box-shadow:-8px 0 30px rgba(0,0,0,.18)}
+  .detail .card-b{max-height:none;flex:1}
+  .closebtn{display:inline-flex}
+  .tbl-wrap{max-height:none}
+}
+@media (max-width:640px){
+  .top .sub,.hide-sm{display:none}
+  .page{padding:12px}
+  .info,.form{grid-template-columns:minmax(0,1fr)}
+  td,th{padding:8px}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>Khách hàng có nguy cơ rời đi</h1>
-  <span id="version">Đang tải…</span>
+<header class="top">
+  <div class="logo" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg></div>
+  <div><h1>Khách hàng có nguy cơ rời đi</h1><div class="sub">Bảng làm việc của đội chăm sóc khách hàng</div></div>
+  <div class="sp"></div>
+  <span class="pill" id="status" title="Trạng thái API"><span class="dot"></span><span>Đang kết nối…</span></span>
+  <button class="btn iconbtn" id="reload" title="Tải lại danh sách (R)" aria-label="Tải lại danh sách">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+  </button>
+  <a class="btn hide-sm" href="/docs" target="_blank" rel="noopener">API docs</a>
 </header>
 
-<div class="kpis">
-  <div class="kpi active" data-level=""><span class="note">Tất cả khách</span><b id="k-all">–</b></div>
-  <div class="kpi" data-level="high"><span class="note">Rủi ro cao</span><b id="k-high">–</b></div>
-  <div class="kpi" data-level="medium"><span class="note">Rủi ro trung bình</span><b id="k-medium">–</b></div>
-  <div class="kpi" data-level="low"><span class="note">Rủi ro thấp</span><b id="k-low">–</b></div>
+<div class="page">
+  <section class="kpis" id="kpis" aria-label="Tổng quan rủi ro">
+    <button class="kpi" data-level="" aria-pressed="true"><div class="lbl">Tất cả khách</div><div class="val num" id="k-all">–</div><div class="foot" id="k-all-f">&nbsp;</div><div class="meter"><i id="m-all" style="width:0;background:var(--brand)"></i></div></button>
+    <button class="kpi" data-level="high" aria-pressed="false"><div class="lbl"><span class="sw" style="background:var(--high)"></span>Rủi ro cao</div><div class="val num" id="k-high">–</div><div class="foot" id="k-high-f">&nbsp;</div><div class="meter"><i id="m-high" style="width:0;background:var(--high)"></i></div></button>
+    <button class="kpi" data-level="medium" aria-pressed="false"><div class="lbl"><span class="sw" style="background:var(--medium)"></span>Rủi ro trung bình</div><div class="val num" id="k-medium">–</div><div class="foot" id="k-medium-f">&nbsp;</div><div class="meter"><i id="m-medium" style="width:0;background:var(--medium)"></i></div></button>
+    <button class="kpi" data-level="low" aria-pressed="false"><div class="lbl"><span class="sw" style="background:var(--low)"></span>Rủi ro thấp</div><div class="val num" id="k-low">–</div><div class="foot" id="k-low-f">&nbsp;</div><div class="meter"><i id="m-low" style="width:0;background:var(--low)"></i></div></button>
+    <div class="kpi static"><div class="lbl">Cước tháng của khách rủi ro cao</div><div class="val num" id="k-rev">–</div><div class="foot" id="k-rev-f">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-label="Danh sách khách">
+      <div class="card-h">
+        <h2>Danh sách khách</h2><span class="muted" style="font-size:12.5px">xếp theo điểm rủi ro</span>
+        <div class="sp" style="flex:1"></div>
+        <div class="dist" id="dist" title="Phân bố điểm rủi ro (0 → 100%)" aria-hidden="true"></div>
+      </div>
+      <div class="tools">
+        <label class="search"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Tìm mã khách…  ( / )" autocomplete="off" aria-label="Tìm mã khách"></label>
+        <select class="sel" id="f-contract" aria-label="Lọc theo hợp đồng">
+          <option value="">Mọi hợp đồng</option><option>Month-to-month</option><option>One year</option><option>Two year</option>
+        </select>
+        <select class="sel" id="f-internet" aria-label="Lọc theo internet">
+          <option value="">Mọi gói internet</option><option>Fiber optic</option><option>DSL</option><option value="No">Không internet</option>
+        </select>
+        <button class="btn" id="export" title="Tải danh sách đang lọc thành CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Xuất CSV</button>
+      </div>
+      <div class="tbl-wrap" id="tblwrap">
+        <table aria-label="Khách hàng">
+          <thead><tr>
+            <th class="sortable" data-sort="customerID">Mã khách<span class="arr">↕</span></th>
+            <th class="sortable" data-sort="churn_score" aria-sort="descending">Điểm rủi ro<span class="arr">↓</span></th>
+            <th>Mức</th>
+            <th class="sortable" data-sort="Contract">Hợp đồng<span class="arr">↕</span></th>
+            <th class="sortable hide-sm" data-sort="InternetService">Internet<span class="arr">↕</span></th>
+            <th class="sortable r" data-sort="tenure">Tháng<span class="arr">↕</span></th>
+            <th class="sortable r" data-sort="MonthlyCharges">Cước/tháng<span class="arr">↕</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="foot-row">
+        <span id="count" class="num">&nbsp;</span>
+        <span class="sp"></span>
+        <span class="hide-sm"><kbd>↑</kbd> <kbd>↓</kbd> chọn khách · <kbd>/</kbd> tìm</span>
+        <div class="pager">
+          <button class="btn" id="prev" aria-label="Trang trước">‹</button>
+          <span id="pageinfo" class="num"></span>
+          <button class="btn" id="next" aria-label="Trang sau">›</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card detail" id="detail" aria-label="Chi tiết khách" aria-live="polite">
+      <div class="card-b" id="detail-body">
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2"/><path d="m16 19 2 2 4-4"/></svg>
+          <div style="font-weight:600;color:var(--ink)">Chọn một khách để xem chi tiết</div>
+          <div style="margin-top:4px">Điểm rủi ro, lý do (SHAP), hành động đề xuất và thử kịch bản “nếu … thì sao”.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
 </div>
-
-<main>
-  <section class="card">
-    <h2>Danh sách khách (rủi ro cao nhất ở trên)</h2>
-    <div class="filters">
-      <input id="search" placeholder="Tìm mã khách…">
-      <select id="contract">
-        <option value="">Mọi hợp đồng</option>
-        <option>Month-to-month</option><option>One year</option><option>Two year</option>
-      </select>
-    </div>
-    <div class="list">
-      <table>
-        <thead><tr><th>Mã khách</th><th>Rủi ro</th><th>Hợp đồng</th><th>Tháng</th><th>Cước</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-    <div class="count" id="count"></div>
-  </section>
-
-  <section class="card" id="detail">
-    <p class="note">Bấm vào một khách trong danh sách để xem điểm rủi ro, lý do và hành động đề xuất.</p>
-  </section>
-</main>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
+{
 const LEVELS = { high: "Cao", medium: "Trung bình", low: "Thấp" };
-const SHOW_MAX = 200;  // số dòng hiện tối đa; lọc để thu hẹp
+const PAGE = 50;
 const YES_NO = ["No", "Yes"];
 const INTERNET_DEP = ["No", "Yes", "No internet service"];
+// Every field /predict expects (tests check each name is here).
 const FIELDS = {
-  tenure: { label: "Số tháng đã dùng", type: "number" },
-  Contract: { label: "Hợp đồng", options: ["Month-to-month", "One year", "Two year"] },
-  MonthlyCharges: { label: "Cước tháng ($)", type: "number" },
-  TotalCharges: { label: "Tổng đã trả ($)", type: "number" },
-  InternetService: { label: "Internet", options: ["DSL", "Fiber optic", "No"] },
-  TechSupport: { label: "Hỗ trợ kỹ thuật", options: INTERNET_DEP },
-  OnlineSecurity: { label: "Bảo mật online", options: INTERNET_DEP },
-  OnlineBackup: { label: "Sao lưu online", options: INTERNET_DEP },
-  DeviceProtection: { label: "Bảo hiểm thiết bị", options: INTERNET_DEP },
-  StreamingTV: { label: "Truyền hình", options: INTERNET_DEP },
-  StreamingMovies: { label: "Phim", options: INTERNET_DEP },
-  PhoneService: { label: "Điện thoại", options: YES_NO },
-  MultipleLines: { label: "Nhiều line", options: ["No", "Yes", "No phone service"] },
+  tenure: { label: "Số tháng đã dùng", type: "number", min: 0, max: 72, step: 1, group: "account" },
+  Contract: { label: "Hợp đồng", options: ["Month-to-month", "One year", "Two year"], group: "account" },
+  MonthlyCharges: { label: "Cước tháng ($)", type: "number", min: 0.01, max: 150, step: 0.05, group: "account" },
+  TotalCharges: { label: "Tổng đã trả ($)", type: "number", min: 0, step: 0.05, group: "account" },
   PaymentMethod: { label: "Thanh toán", options: ["Electronic check", "Mailed check",
-    "Bank transfer (automatic)", "Credit card (automatic)"] },
-  PaperlessBilling: { label: "Hoá đơn điện tử", options: YES_NO },
-  Partner: { label: "Có vợ/chồng", options: YES_NO },
-  Dependents: { label: "Có người phụ thuộc", options: YES_NO },
+    "Bank transfer (automatic)", "Credit card (automatic)"], group: "account" },
+  PaperlessBilling: { label: "Hoá đơn điện tử", options: YES_NO, group: "account" },
+  InternetService: { label: "Internet", options: ["DSL", "Fiber optic", "No"], group: "service" },
+  TechSupport: { label: "Hỗ trợ kỹ thuật", options: INTERNET_DEP, group: "service" },
+  OnlineSecurity: { label: "Bảo mật online", options: INTERNET_DEP, group: "service" },
+  OnlineBackup: { label: "Sao lưu online", options: INTERNET_DEP, group: "service" },
+  DeviceProtection: { label: "Bảo hiểm thiết bị", options: INTERNET_DEP, group: "service" },
+  StreamingTV: { label: "Truyền hình", options: INTERNET_DEP, group: "service" },
+  StreamingMovies: { label: "Phim", options: INTERNET_DEP, group: "service" },
+  PhoneService: { label: "Điện thoại", options: YES_NO, group: "service" },
+  MultipleLines: { label: "Nhiều line", options: ["No", "Yes", "No phone service"], group: "service" },
+  Partner: { label: "Có vợ/chồng", options: YES_NO, group: "household" },
+  Dependents: { label: "Có người phụ thuộc", options: YES_NO, group: "household" },
+};
+const LEVEL_COLOR = { high: "var(--high)", medium: "var(--medium)", low: "var(--low)" };
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtInt = n => n.toLocaleString("vi-VN");
+const fmtMoney = n => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+
+const state = {
+  customers: [], view: [], page: 0,
+  filter: { level: "", contract: "", internet: "", text: "" },
+  sort: { key: "churn_score", dir: -1 },
+  selected: null,      // { id, fields, pred }
+  version: null, threshold: null, thresholdHigh: null, req: 0,
 };
 
-let customers = [];
-let filter = { level: "", contract: "", text: "" };
-let selected = null;  // { id, fields, score }
-
-// ---------- gọi API ----------
-async function getJson(path) {
-  const res = await fetch(path);
-  if (!res.ok) throw new Error(`${path} trả về ${res.status}`);
+// ---------- API ----------
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(path, opt);
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { const j = await res.json(); msg += ": " + (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j)); } catch { /* not json */ }
+    throw new Error(`${path} → ${msg}`);
+  }
   return res.json();
 }
 
-async function postJson(path, body) {
-  const res = await fetch(path, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`${path} trả về ${res.status}: ${await res.text()}`);
-  return res.json();
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200);
 }
 
-// ---------- danh sách ----------
+function setStatus(ok, text) {
+  $("status").innerHTML = `<span class="dot ${ok ? "ok" : "bad"}"></span><span>${esc(text)}</span>`;
+}
+
+// ---------- list ----------
 function badge(level) {
-  return `<span class="badge ${level}">${LEVELS[level]}</span>`;
+  return `<span class="badge ${level}"><span class="sw"></span>${LEVELS[level]}</span>`;
 }
 
 function renderKpis() {
-  const count = level => customers.filter(c => !level || c.risk_level === level).length;
-  for (const level of ["all", "high", "medium", "low"]) {
-    document.getElementById(`k-${level}`).textContent =
-      count(level === "all" ? "" : level).toLocaleString("vi-VN");
+  const all = state.customers, n = all.length || 1;
+  const by = { high: [], medium: [], low: [] };
+  for (const c of all) by[c.risk_level].push(c);
+  $("k-all").textContent = fmtInt(all.length);
+  $("k-all-f").textContent = `Điểm trung bình ${pct(all.reduce((s, c) => s + c.churn_score, 0) / n)}`;
+  $("m-all").style.width = "100%";
+  for (const l of ["high", "medium", "low"]) {
+    $("k-" + l).textContent = fmtInt(by[l].length);
+    $("k-" + l + "-f").textContent = `${pct(by[l].length / n, 1)} số khách`;
+    $("m-" + l).style.width = (by[l].length / n * 100) + "%";
   }
+  const rev = by.high.reduce((s, c) => s + c.MonthlyCharges, 0);
+  const total = all.reduce((s, c) => s + c.MonthlyCharges, 0) || 1;
+  $("k-rev").textContent = fmtMoney(rev);
+  $("k-rev-f").textContent = `${pct(rev / total, 1)} tổng cước tháng`;
+
+  const bins = new Array(20).fill(0);
+  for (const c of all) bins[Math.min(19, Math.floor(c.churn_score * 20))]++;
+  const max = Math.max(...bins, 1);
+  const t = state.threshold ?? 0.32;
+  $("dist").innerHTML = bins.map((b, i) => {
+    const mid = (i + 0.5) / 20;
+    const col = mid >= (state.thresholdHigh ?? 0.645) ? "var(--high)" : mid >= t ? "var(--medium)" : "var(--low)";
+    return `<i style="height:${Math.max(2, b / max * 100)}%;background:${col};opacity:.75" title="${i * 5}–${i * 5 + 5}%: ${b} khách"></i>`;
+  }).join("");
+}
+
+function applyFilter() {
+  const f = state.filter, text = f.text.trim().toUpperCase();
+  const { key, dir } = state.sort;
+  state.view = state.customers.filter(c =>
+    (!f.level || c.risk_level === f.level) &&
+    (!f.contract || c.Contract === f.contract) &&
+    (!f.internet || c.InternetService === f.internet) &&
+    (!text || c.customerID.toUpperCase().includes(text)))
+    .sort((a, b) => {
+      const x = a[key], y = b[key];
+      return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * dir;
+    });
+  const pages = Math.max(1, Math.ceil(state.view.length / PAGE));
+  state.page = Math.min(state.page, pages - 1);
+  renderList();
 }
 
 function renderList() {
-  const text = filter.text.trim().toUpperCase();
-  const shown = customers.filter(c =>
-    (!filter.level || c.risk_level === filter.level) &&
-    (!filter.contract || c.Contract === filter.contract) &&
-    (!text || c.customerID.includes(text)));
-
-  document.getElementById("rows").innerHTML = shown.slice(0, SHOW_MAX).map(c => `
-    <tr data-id="${c.customerID}" class="${selected && selected.id === c.customerID ? "selected" : ""}">
-      <td>${c.customerID}</td>
-      <td>${badge(c.risk_level)} ${(c.churn_score * 100).toFixed(0)}%</td>
-      <td>${c.Contract}</td>
-      <td>${c.tenure}</td>
-      <td>$${c.MonthlyCharges.toFixed(0)}</td>
-    </tr>`).join("");
-
-  document.getElementById("count").textContent = shown.length > SHOW_MAX
-    ? `Đang hiện ${SHOW_MAX} / ${shown.length} khách. Dùng bộ lọc để thu hẹp.`
-    : `${shown.length} khách.`;
+  const { view, page } = state;
+  const rows = view.slice(page * PAGE, page * PAGE + PAGE);
+  const sel = state.selected?.id;
+  $("rows").innerHTML = rows.length ? rows.map(c => `
+    <tr data-id="${esc(c.customerID)}" aria-selected="${c.customerID === sel}" tabindex="-1">
+      <td class="mono">${esc(c.customerID)}</td>
+      <td><div class="scorecell"><span class="num" style="width:38px;font-weight:600">${pct(c.churn_score)}</span><span class="scorebar"><i style="width:${c.churn_score * 100}%;background:${LEVEL_COLOR[c.risk_level]}"></i></span></div></td>
+      <td>${badge(c.risk_level)}</td>
+      <td>${esc(c.Contract)}</td>
+      <td class="hide-sm">${esc(c.InternetService === "No" ? "Không" : c.InternetService)}</td>
+      <td class="r num">${esc(c.tenure)}</td>
+      <td class="r num">$${Number(c.MonthlyCharges).toFixed(2)}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="7"><div class="empty">Không có khách nào khớp bộ lọc. <button class="btn" id="clear" style="margin-left:8px">Xoá bộ lọc</button></div></td></tr>`;
+  const pages = Math.max(1, Math.ceil(view.length / PAGE));
+  const from = view.length ? page * PAGE + 1 : 0, to = Math.min(view.length, (page + 1) * PAGE);
+  $("count").textContent = `${fmtInt(from)}–${fmtInt(to)} / ${fmtInt(view.length)} khách` +
+    (view.length !== state.customers.length ? ` (lọc từ ${fmtInt(state.customers.length)})` : "");
+  $("pageinfo").textContent = `${page + 1} / ${pages}`;
+  $("prev").disabled = page === 0;
+  $("next").disabled = page >= pages - 1;
+  document.querySelectorAll("th.sortable").forEach(th => {
+    const on = th.dataset.sort === state.sort.key;
+    th.setAttribute("aria-sort", on ? (state.sort.dir > 0 ? "ascending" : "descending") : "none");
+    th.querySelector(".arr").textContent = on ? (state.sort.dir > 0 ? "↑" : "↓") : "↕";
+  });
 }
 
-// ---------- chi tiết một khách ----------
-async function openCustomer(id) {
-  selected = { id };
-  renderList();
-  const detail = document.getElementById("detail");
-  detail.innerHTML = `<p class="note">Đang tải ${id}…</p>`;
-  try {
-    const fields = await getJson(`/customers/${encodeURIComponent(id)}`);
-    const [pred, exp] = await Promise.all([postJson("/predict", fields), postJson("/explain?top_k=8", fields)]);
-    selected = { id, fields, score: pred.churn_score };
-    detail.innerHTML = summaryHtml(id, pred) + waterfallHtml(exp) + infoHtml(fields) + whatIfHtml(fields);
-    document.getElementById("rescore").addEventListener("click", whatIf);
-  } catch (err) {
-    detail.innerHTML = `<p class="error">${err.message}</p>`;
-  }
+function skeletonRows() {
+  $("rows").innerHTML = Array.from({ length: 10 }, () =>
+    `<tr>${Array.from({ length: 7 }, () => `<td><div class="skel"></div></td>`).join("")}</tr>`).join("");
 }
 
-function summaryHtml(id, pred) {
-  const why = pred.main_reason
-    ? `Chọn theo lý do chính đẩy rủi ro lên: <b>${pred.main_reason}</b> (SHAP).`
-    : "Chọn theo luật cố định (rủi ro thấp hoặc không có lý do tác động được).";
+// ---------- detail ----------
+function gaugeSvg(score, level) {
+  const a = Math.PI * (1 - score), r = 46, cx = 56, cy = 58;
+  const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a);
+  const tick = t => { const b = Math.PI * (1 - t); return `M${cx + (r - 9) * Math.cos(b)} ${cy - (r - 9) * Math.sin(b)}L${cx + (r + 5) * Math.cos(b)} ${cy - (r + 5) * Math.sin(b)}`; };
+  return `<svg viewBox="0 0 112 66" aria-hidden="true">
+    <path d="M10 58A46 46 0 0 1 102 58" fill="none" stroke="var(--soft)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M10 58A46 46 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${LEVEL_COLOR[level]}" stroke-width="10" stroke-linecap="round"/>
+    <path d="${tick(state.threshold ?? 0.32)}" stroke="var(--muted)" stroke-width="1.5"/>
+  </svg>`;
+}
+
+function headerHtml(id, pred) {
   return `
-    <h2>Khách ${id}</h2>
-    <div class="result">
-      <div class="big">${(pred.churn_score * 100).toFixed(0)}%</div>
-      <div>${badge(pred.risk_level)}
-        <div class="note">Ngưỡng gắn cờ ${(pred.threshold * 100).toFixed(0)}% · model ${pred.model_version}</div>
-      </div>
+    <div class="d-head">
+      <div><div class="muted" style="font-size:12px">Mã khách</div><h2>${esc(id)}</h2></div>
+      <div class="sp"></div>
+      <button class="btn iconbtn" id="copyid" title="Sao chép mã khách" aria-label="Sao chép mã khách"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      <button class="btn iconbtn closebtn" id="close" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="action"><b>Hành động đề xuất:</b> ${pred.suggested_action}<div class="note">${why}</div>
-      ${pred.second_action ? `<div style="margin-top:6px"><b>Có thể thêm:</b> ${pred.second_action}
-        <span class="note">(lý do tiếp theo: ${pred.second_reason})</span></div>` : ""}
+    <div class="gauge">${gaugeSvg(pred.churn_score, pred.risk_level)}
+      <div><div class="big num">${pct(pred.churn_score)}</div>
+        <div style="margin-top:6px">${badge(pred.risk_level)}</div>
+        <div class="note" style="margin-top:6px">Ngưỡng gắn cờ ${pct(pred.threshold)} · model <span class="mono">${esc(pred.model_version)}</span></div></div>
     </div>`;
 }
 
-// Waterfall: từ mức trung bình (base) cộng dần từng đóng góp tới điểm của khách (logit)
+function actionsHtml(pred) {
+  const why = pred.main_reason
+    ? `Theo lý do chính đẩy rủi ro lên: <b style="display:inline">${esc(pred.main_reason)}</b>`
+    : "Theo luật cố định (rủi ro thấp hoặc không có lý do tác động được)";
+  return `<div class="section"><h3>Hành động đề xuất</h3>
+    <div class="action"><span class="n">1</span><div><b>${esc(pred.suggested_action)}</b><small>${why}</small></div></div>
+    ${pred.second_action ? `<div class="action second"><span class="n">2</span><div><b>${esc(pred.second_action)}</b><small>Lý do tiếp theo: ${esc(pred.second_reason)}</small></div></div>` : ""}
+  </div>`;
+}
+
+// Waterfall: from the average (base) add each contribution up to this customer's logit.
 function waterfallHtml(exp) {
-  const shown = exp.contributions.reduce((sum, c) => sum + c.shap, 0);
+  const shown = exp.contributions.reduce((s, c) => s + c.shap, 0);
   const steps = [
-    ...exp.contributions.map(c => ({ label: `${c.feature} = ${c.value}`, value: c.shap })),
+    ...exp.contributions.map(c => ({ label: `${esc(c.feature)} <code>= ${esc(c.value)}</code>`, value: c.shap })),
     { label: "Các yếu tố khác", value: exp.logit - exp.base_value - shown },
   ];
-  let running = exp.base_value;
-  const bars = steps.map(s => {
-    const start = running;
-    running += s.value;
-    return { ...s, start, end: running };
-  });
-  const points = [0, exp.base_value, exp.logit, ...bars.flatMap(b => [b.start, b.end])];
-  const min = Math.min(...points), max = Math.max(...points);
-  const pct = x => ((x - min) / (max - min)) * 100;
-  const fromZero = x => [pct(Math.min(0, x)), Math.abs(pct(x) - pct(0))];
-  const prob = x => `${(100 / (1 + Math.exp(-x))).toFixed(0)}%`;
-
-  const row = (label, left, width, cls, text) => `
-    <div class="row">
-      <div>${label}</div>
-      <div class="track"><div class="zero" style="left:${pct(0)}%"></div>
-        <div class="bar ${cls}" style="left:${left}%; width:${Math.max(width, 0.5)}%"></div></div>
-      <div style="text-align:right">${text}</div>
-    </div>`;
-
-  let html = row("Mức trung bình", ...fromZero(exp.base_value), "total", prob(exp.base_value));
-  for (const b of bars) {
-    const sign = b.value >= 0 ? "+" : "";
-    html += row(b.label, pct(Math.min(b.start, b.end)), Math.abs(pct(b.end) - pct(b.start)),
-      b.value >= 0 ? "up" : "down", sign + b.value.toFixed(2));
-  }
-  html += row("<b>Điểm của khách</b>", ...fromZero(exp.logit), "total", `<b>${prob(exp.logit)}</b>`);
-  return `
-    <div class="section"><h2>Vì sao (SHAP)</h2>${html}
-      <p class="note">Đỏ đẩy rủi ro lên, xanh kéo xuống (đơn vị log-odds). Đây là mức đóng góp vào
-      dự đoán của model, không phải nguyên nhân.</p></div>`;
+  let run = exp.base_value;
+  const bars = steps.map(s => { const start = run; run += s.value; return { ...s, start, end: run }; });
+  const pts = [0, exp.base_value, exp.logit, ...bars.flatMap(b => [b.start, b.end])];
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const p = x => (x - lo) / span * 100;
+  const prob = x => pct(1 / (1 + Math.exp(-x)));
+  const row = (label, a, b, cls, text, extra = "") => `
+    <div class="row ${extra}"><div class="lab" title="${esc(label.replace(/<[^>]+>/g, ""))}">${label}</div>
+      <div class="track"><div class="zero" style="left:${p(0)}%"></div>
+        <div class="bar ${cls}" style="left:${p(Math.min(a, b))}%;width:${Math.max(Math.abs(p(b) - p(a)), 0.6)}%"></div></div>
+      <div class="num" style="text-align:right">${text}</div></div>`;
+  let html = row("Mức trung bình", 0, exp.base_value, "tot", prob(exp.base_value));
+  for (const b of bars) html += row(b.label, b.start, b.end, b.value >= 0 ? "up" : "down", (b.value >= 0 ? "+" : "") + b.value.toFixed(2));
+  html += row("Điểm của khách", 0, exp.logit, "tot", prob(exp.logit), "total");
+  return `<div class="section"><h3>Vì sao (SHAP)</h3><div class="wf">${html}</div>
+    <div class="legend"><span><i class="sw" style="background:var(--up)"></i>đẩy rủi ro lên</span><span><i class="sw" style="background:var(--down)"></i>kéo rủi ro xuống</span><span>đơn vị log-odds</span></div>
+    <p class="note">Đây là mức đóng góp vào dự đoán của model, không phải nguyên nhân khách rời đi.</p></div>`;
 }
 
 function infoHtml(fields) {
-  const items = Object.entries(FIELDS)
-    .map(([name, f]) => `<div><span>${f.label}:</span> ${fields[name]}</div>`).join("");
-  return `<div class="section"><h2>Thông tin khách</h2><div class="info">${items}</div></div>`;
+  const fmt = (name, v) => name === "MonthlyCharges" || name === "TotalCharges" ? "$" + Number(v).toFixed(2) : v;
+  const groups = { account: "Hợp đồng và thanh toán", service: "Dịch vụ", household: "Hộ gia đình" };
+  return Object.entries(groups).map(([g, title]) => `
+    <div class="section"><h3>${title}</h3><div class="info">${Object.entries(FIELDS).filter(([, f]) => f.group === g)
+      .map(([n, f]) => `<div><span>${f.label}</span><b class="num">${esc(fmt(n, fields[n]))}</b></div>`).join("")}</div></div>`).join("");
 }
 
-// ---------- thử thay đổi ----------
 function whatIfHtml(fields) {
   const inputs = Object.entries(FIELDS).map(([name, f]) => {
     const input = f.options
-      ? `<select name="${name}">${f.options.map(o =>
-          `<option ${o === fields[name] ? "selected" : ""}>${o}</option>`).join("")}</select>`
-      : `<input name="${name}" type="number" step="any" value="${fields[name]}">`;
-    return `<label>${f.label}${input}</label>`;
+      ? `<select name="${name}" id="wi-${name}">${f.options.map(o => `<option ${o === fields[name] ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+      : `<input name="${name}" id="wi-${name}" type="number" inputmode="decimal" min="${f.min ?? ""}" max="${f.max ?? ""}" step="${f.step}" value="${esc(fields[name])}">`;
+    return `<label data-name="${name}">${f.label}${input}</label>`;
   }).join("");
-  return `
-    <details class="section">
-      <summary>Thử thay đổi (ví dụ: chuyển sang hợp đồng 1 năm)</summary>
-      <form class="form" id="whatif-form">${inputs}</form>
-      <button id="rescore" type="button">Chấm lại</button>
-      <div class="whatif" id="whatif-result"></div>
-    </details>`;
+  return `<details class="section wi" id="wi"><summary><svg class="ico chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>Thử kịch bản “nếu … thì sao”</summary>
+    <p class="note" style="margin:6px 0 12px">Đổi một vài trường (ví dụ chuyển sang hợp đồng 1 năm) rồi chấm lại. Chấm thử không tính vào số liệu dashboard.</p>
+    <form class="form" id="wi-form">${inputs}</form>
+    <div class="wi-actions"><button class="btn primary" id="rescore" type="button">Chấm lại</button><button class="btn" id="wi-reset" type="button">Khôi phục</button></div>
+    <div id="wi-result"></div></details>`;
+}
+
+async function openCustomer(id, { focusRow = false } = {}) {
+  const req = ++state.req;
+  state.selected = { id };
+  renderList();
+  if (focusRow) document.querySelector(`tr[data-id="${CSS.escape(id)}"]`)?.focus();
+  history.replaceState(null, "", "#" + encodeURIComponent(id));
+  const body = $("detail-body");
+  $("detail").classList.add("open");
+  body.innerHTML = `<div class="skel" style="width:40%;height:18px"></div><div class="skel" style="width:60%;height:60px;margin-top:16px"></div>
+    ${Array.from({ length: 8 }, () => `<div class="skel" style="margin-top:12px"></div>`).join("")}`;
+  try {
+    const fields = await api(`/customers/${encodeURIComponent(id)}`);
+    const [pred, exp] = await Promise.all([api("/predict", fields), api("/explain?top_k=8", fields)]);
+    if (req !== state.req) return;  // a newer click won
+    state.selected = { id, fields, pred };
+    body.innerHTML = headerHtml(id, pred) + actionsHtml(pred) + waterfallHtml(exp) + whatIfHtml(fields) + infoHtml(fields);
+    bindDetail();
+  } catch (err) {
+    if (req !== state.req) return;
+    body.innerHTML = `<div class="error">Không tải được khách ${esc(id)}: ${esc(err.message)} <button class="btn" id="retry">Thử lại</button></div>`;
+    $("retry").onclick = () => openCustomer(id);
+  }
+}
+
+function readForm() {
+  const form = $("wi-form"), body = {};
+  for (const [name, f] of Object.entries(FIELDS)) {
+    const v = form.elements[name].value;
+    body[name] = f.type === "number" ? Number(v) : v;
+  }
+  body.tenure = Math.round(body.tenure);
+  return body;
+}
+
+function markChanged() {
+  const orig = state.selected.fields, now = readForm();
+  for (const label of $("wi-form").querySelectorAll("label")) {
+    const n = label.dataset.name;
+    label.classList.toggle("changed", String(now[n]) !== String(orig[n]));
+  }
 }
 
 async function whatIf() {
-  const form = document.getElementById("whatif-form");
-  const body = {};
-  for (const [name, f] of Object.entries(FIELDS)) {
-    body[name] = f.type === "number" ? Number(form.elements[name].value) : form.elements[name].value;
-  }
-  body.tenure = Math.round(body.tenure);
-  const out = document.getElementById("whatif-result");
+  const out = $("wi-result"), btn = $("rescore");
+  const body = readForm();
+  btn.disabled = true; btn.textContent = "Đang chấm…";
   try {
-    const exp = await postJson("/explain?top_k=1", body);  // /explain: không tính vào số liệu dashboard
-    const before = selected.score * 100, after = exp.churn_score * 100;
-    const change = after - before;
-    out.innerHTML = `Rủi ro: <b>${before.toFixed(0)}%</b> → <b>${after.toFixed(0)}%</b>
-      (<span style="color:${change <= 0 ? "#3a8d5c" : "#d1495b"}">${change >= 0 ? "+" : ""}${change.toFixed(0)} điểm</span>)`;
+    const exp = await api("/explain?top_k=1", body);  // /explain: not counted in business metrics
+    const before = state.selected.pred.churn_score, after = exp.churn_score;
+    const d = (after - before) * 100;
+    const cls = Math.abs(d) < 0.5 ? "flat" : d < 0 ? "good" : "bad";
+    const lvl = after >= (state.thresholdHigh ?? 0.645) ? "high" : after >= state.selected.pred.threshold ? "medium" : "low";
+    out.innerHTML = `<div class="wi-res"><span class="from num">${pct(before)}</span><span class="muted">→</span><span class="to num">${pct(after)}</span>
+      <span class="delta ${cls} num">${d >= 0 ? "+" : ""}${d.toFixed(1)} điểm</span>${badge(lvl)}</div>`;
   } catch (err) {
-    out.innerHTML = `<p class="error">${err.message}</p>`;
+    out.innerHTML = `<div class="error" style="margin-top:12px">${esc(err.message)}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Chấm lại";
   }
 }
 
-// ---------- khởi động ----------
-document.getElementById("rows").addEventListener("click", e => {
-  const tr = e.target.closest("tr");
+function bindDetail() {
+  $("rescore").onclick = whatIf;
+  $("wi-reset").onclick = () => {
+    const f = state.selected.fields;
+    for (const n of Object.keys(FIELDS)) $("wi-" + n).value = f[n];
+    markChanged(); $("wi-result").innerHTML = "";
+  };
+  $("wi-form").addEventListener("input", markChanged);
+  $("wi-form").addEventListener("submit", e => { e.preventDefault(); whatIf(); });
+  $("copyid").onclick = async () => {
+    try { await navigator.clipboard.writeText(state.selected.id); toast("Đã sao chép mã khách"); }
+    catch { toast("Không sao chép được"); }
+  };
+  $("close").onclick = () => $("detail").classList.remove("open");
+}
+
+// ---------- export ----------
+function exportCsv() {
+  const cols = ["customerID", "churn_score", "risk_level", "Contract", "InternetService", "tenure", "MonthlyCharges"];
+  const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const csv = [cols.join(","), ...state.view.map(c => cols.map(k => q(c[k])).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = `churn_${state.filter.level || "all"}_${state.version || "model"}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Đã xuất ${fmtInt(state.view.length)} khách`);
+}
+
+// ---------- load ----------
+async function load() {
+  skeletonRows();
+  try {
+    const ready = await api("/ready");
+    state.version = ready.model_version;
+    setStatus(true, `Sẵn sàng · model ${ready.model_version}`);
+  } catch (err) {
+    setStatus(false, "API chưa sẵn sàng");
+    $("rows").innerHTML = `<tr><td colspan="7"><div class="error">Model chưa nạp xong (${esc(err.message)}). <button class="btn" id="retryload">Thử lại</button></div></td></tr>`;
+    $("retryload").onclick = load;
+    return;
+  }
+  try {
+    state.customers = await api("/customers");
+    // Cut-offs as the API applied them: the list carries each customer's level, not the thresholds.
+    const scores = l => state.customers.filter(c => c.risk_level === l).map(c => c.churn_score);
+    state.threshold = Math.max(...scores("low"), 0) || null;
+    state.thresholdHigh = Math.min(...scores("high"), 1);
+    renderKpis();
+    applyFilter();
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (hash && state.customers.some(c => c.customerID === hash)) openCustomer(hash);
+  } catch (err) {
+    $("rows").innerHTML = `<tr><td colspan="7"><div class="error">Không tải được danh sách khách (${esc(err.message)}). <button class="btn" id="retryload">Thử lại</button></div></td></tr>`;
+    $("retryload").onclick = load;
+  }
+}
+
+// ---------- events ----------
+$("rows").addEventListener("click", e => {
+  if (e.target.id === "clear") { clearFilters(); return; }
+  const tr = e.target.closest("tr[data-id]");
   if (tr) openCustomer(tr.dataset.id);
 });
-document.querySelectorAll(".kpi").forEach(kpi => kpi.addEventListener("click", () => {
-  document.querySelectorAll(".kpi").forEach(k => k.classList.remove("active"));
-  kpi.classList.add("active");
-  filter.level = kpi.dataset.level;
-  renderList();
+document.querySelectorAll(".kpi[data-level]").forEach(k => k.addEventListener("click", () => {
+  document.querySelectorAll(".kpi[data-level]").forEach(x => x.setAttribute("aria-pressed", x === k));
+  state.filter.level = k.dataset.level; state.page = 0; applyFilter();
 }));
-document.getElementById("contract").addEventListener("change", e => { filter.contract = e.target.value; renderList(); });
-document.getElementById("search").addEventListener("input", e => { filter.text = e.target.value; renderList(); });
+$("f-contract").addEventListener("change", e => { state.filter.contract = e.target.value; state.page = 0; applyFilter(); });
+$("f-internet").addEventListener("change", e => { state.filter.internet = e.target.value; state.page = 0; applyFilter(); });
+let debounce;
+$("search").addEventListener("input", e => {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => { state.filter.text = e.target.value; state.page = 0; applyFilter(); }, 120);
+});
+document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.sort;
+  state.sort = state.sort.key === k ? { key: k, dir: -state.sort.dir } : { key: k, dir: k === "customerID" || k === "Contract" || k === "InternetService" ? 1 : -1 };
+  state.page = 0; applyFilter();
+}));
+$("prev").onclick = () => { state.page--; renderList(); $("tblwrap").scrollTop = 0; };
+$("next").onclick = () => { state.page++; renderList(); $("tblwrap").scrollTop = 0; };
+$("export").onclick = exportCsv;
+$("reload").onclick = () => { load(); toast("Đang tải lại…"); };
 
-(async () => {
-  try {
-    const ready = await getJson("/ready");
-    document.getElementById("version").textContent = `Model ${ready.model_version}`;
-    customers = await getJson("/customers");
-    renderKpis();
-    renderList();
-  } catch (err) {
-    document.getElementById("rows").innerHTML =
-      `<tr><td colspan="5" class="error">Không tải được danh sách khách (${err.message}).</td></tr>`;
+function clearFilters() {
+  state.filter = { level: "", contract: "", internet: "", text: "" };
+  $("search").value = ""; $("f-contract").value = ""; $("f-internet").value = "";
+  document.querySelectorAll(".kpi[data-level]").forEach(x => x.setAttribute("aria-pressed", x.dataset.level === ""));
+  state.page = 0; applyFilter();
+}
+
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+  if (e.key === "/" && !typing) { e.preventDefault(); $("search").focus(); return; }
+  if (e.key === "Escape") { if (typing) document.activeElement.blur(); $("detail").classList.remove("open"); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const page = state.view.slice(state.page * PAGE, state.page * PAGE + PAGE);
+    if (!page.length) return;
+    e.preventDefault();
+    const i = page.findIndex(c => c.customerID === state.selected?.id);
+    const j = i < 0 ? 0 : Math.max(0, Math.min(page.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    if (j !== i) openCustomer(page[j].customerID, { focusRow: true });
   }
-})();
+  if (e.key === "r" || e.key === "R") load();
+});
+
+load();
+}
 </script>
 </body>
 </html>

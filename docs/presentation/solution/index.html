@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giải pháp dự đoán churn</title>
+<meta name="claude:search" content="Trang tóm tắt giải pháp dự đoán khách hàng rời mạng viễn thông, chia thành các tab: tổng quan, kiến trúc, dữ liệu, mô hình, phục vụ API, MLOps và AI có trách nhiệm. Có sơ đồ kiến trúc tương tác, biểu đồ so sánh mô hình và bảng quy trình MLOps. Giống một trang báo cáo dự án hoặc trang giới thiệu hệ thống ML.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a26);--ink:light-dark(#0d3443,#e8eef2);--body:light-dark(#3f4f58,#b6c2cc);--muted:light-dark(#6b7a82,#8a99a4);--line:light-dark(#dfe5e8,#24333f);--soft:light-dark(#f1f6f7,#12232f);
+--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--teal:light-dark(#0e8f95,#2cc6cc);--blue:light-dark(#2f6fde,#6aa0ff);--orange:light-dark(#d06d12,#ffa24d);--purple:light-dark(#7b4fd6,#a98bff);--green:light-dark(#1f8d5a,#46c98a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.hero{background:var(--sea);color:#fff}
+header.hero h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;max-width:22ch}
+header.hero p{color:#cfe6f5;max-width:68ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;margin-top:28px;border-top:1px solid #ffffff33}
+.figs div{padding:14px 16px 4px 0}
+.figs b{display:block;font-size:clamp(28px,3.4vw,40px);font-weight:300;color:var(--sky);line-height:1.1}
+.figs span{font-size:14px;color:#cfe6f5}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--sea);border-top:1px solid #ffffff22}
+nav.tabs .in{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 0;scrollbar-width:none}
+nav.tabs button{flex:none;background:none;border:0;color:#cfe6f5;font:inherit;font-size:15px;padding:14px 14px 12px;min-height:48px;cursor:pointer;border-bottom:3px solid transparent}
+nav.tabs button:hover{color:#fff}
+nav.tabs button[aria-selected=true]{color:#fff;font-weight:600;border-bottom-color:var(--pink)}
+nav.tabs button:focus-visible{outline:2px solid var(--sky);outline-offset:-4px}
+section[role=tabpanel]{display:none}section[role=tabpanel].on{display:block}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:600;line-height:1.1;margin:0 0 10px}
+h3{font-size:19px;margin:28px 0 8px}
+p{max-width:72ch;color:var(--body)}
+.lead{font-size:18px;color:var(--ink)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:12px 0 4px;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:14px}
+tr.hl td{background:var(--soft);font-weight:600}
+.steps{list-style:none;padding:0;margin:18px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.steps li{border-top:3px solid var(--c,var(--teal));padding:12px 2px 0}
+.steps b{display:block;font-size:17px}
+.steps span{color:var(--body);font-size:15px}
+.bars{margin:18px 0;display:grid;gap:10px;max-width:760px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 7.5em;gap:12px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;background:var(--line);border-radius:3px}
+.bar i.ch{background:var(--teal)}
+.bar em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--body)}
+.bar.base em,.bar.base span{color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,4vw,48px)}
+.flow{counter-reset:s;list-style:none;padding:0;margin:16px 0;max-width:760px}
+.flow li{counter-increment:s;position:relative;padding:0 0 16px 48px;color:var(--body)}
+.flow li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px}
+.flow li:not(:last-child)::after{content:"";position:absolute;left:15px;top:34px;bottom:2px;width:2px;background:var(--line)}
+.flow b{color:var(--ink)}
+.risk{display:flex;height:40px;border-radius:4px;overflow:hidden;margin:10px 0 6px;max-width:760px;font-size:14px;font-weight:600;color:#fff}
+.risk div{display:flex;align-items:center;padding:0 10px;white-space:nowrap}
+.note{font-size:14px;color:var(--muted)}
+.archbox{border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:14px}
+.archbox iframe{display:block;width:100%;height:max(640px,min(92vh,1020px));border:0;background:var(--bg)}
+#kien-truc .wrap{max-width:none}
+ul.pts{padding-left:20px;max-width:72ch}ul.pts li{margin:0 0 12px;color:var(--body)}ul.pts b{color:var(--ink)}
+.callout{border-left:0;background:var(--soft);padding:16px 18px;border-radius:6px;max-width:760px;margin:16px 0}
+.callout b{font-size:28px;font-weight:300;color:var(--pink);display:block;line-height:1.1}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 6.5em}}
+@media(prefers-reduced-motion:no-preference){nav.tabs button{transition:color .15s,border-color .15s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<header class="hero band"><div class="wrap">
+<h1>Chấm điểm nguy cơ rời mạng cho từng khách, kèm lý do và hành động giữ chân</h1>
+<p>Model XGBoost đã hiệu chỉnh (calibrated) chạy sau FastAPI. Vòng đời MLOps chạy tự động: train, registry, deploy, giám sát drift, retrain. Dữ liệu: IBM Telco Customer Churn (DDM501).</p>
+<div class="figs">
+<div><b>0,659</b><span>AP trên test</span></div>
+<div><b>0,736</b><span>recall trên test</span></div>
+<div><b>0,837</b><span>ROC-AUC</span></div>
+<div><b>2,96×</b><span>lift ở top 10%</span></div>
+</div>
+</div></header>
+
+<nav class="tabs" aria-label="Các phần"><div class="in" role="tablist" id="tablist"></div></nav>
+
+<main>
+<section role="tabpanel" id="tong-quan" data-name="Tổng quan" class="band"><div class="wrap">
+<h2>Từ CSV tới API có giám sát, qua năm chặng</h2>
+<p class="lead">Đội chăm sóc nhận danh sách khách xếp theo nguy cơ. Mỗi khách có điểm, mức rủi ro, hai lý do chính và một hành động gợi ý. Bản model nào đang chạy do MLflow quyết định, qua alias <code>champion</code>.</p>
+<ol class="steps">
+<li style="--c:var(--blue)"><b>Dữ liệu</b><span>7.043 khách, kiểm tra sha256, chia 70/15/15 phân tầng</span></li>
+<li style="--c:var(--blue)"><b>Huấn luyện</b><span>5 thí nghiệm E00–E04, chọn XGBoost theo AP trên val, Platt và ngưỡng 0,321</span></li>
+<li style="--c:var(--orange)"><b>Phục vụ</b><span>FastAPI <code>/predict</code>, <code>/explain</code>, trang <code>/ui</code> cho đội CSKH</span></li>
+<li style="--c:var(--green)"><b>Giám sát</b><span>Prometheus tính PSI từng feature, 6 cảnh báo, 2 dashboard Grafana</span></li>
+<li style="--c:var(--purple)"><b>Triển khai và retrain</b><span>CI, ảnh GHCR, deploy kiểu GitOps có rollback, retrain hằng tuần qua quality gate</span></li>
+</ol>
+<div class="two">
+<div><h3>Kết quả test (chạy một lần, đã khóa)</h3>
+<p>AP 0,659 (khoảng tin cậy 95% từ 0,601 đến 0,714), precision 0,528, recall 0,736, Brier 0,139. Tập test không dùng cho bất kỳ lựa chọn nào.</p></div>
+<div><h3>Điều cần biết</h3>
+<p>FPR ở khách cao tuổi cao hơn +0,16 và đã được gắn cờ. SHAP cho biết model dựa vào gì, không phải vì sao khách rời đi. Chưa có kiểm định A/B về hiệu quả giữ chân.</p></div>
+</div>
+</div></section>
+
+<section role="tabpanel" id="kien-truc" data-name="Kiến trúc" class="band"><div class="wrap">
+<h2>Bốn vùng, năm luồng, một bundle model</h2>
+<p>Bấm vào một luồng ở góc trên để làm nổi nó, hoặc bấm một thành phần để xem chi tiết. Nét đứt là luồng triển khai.</p>
+<div class="archbox"><iframe src="arch.html" title="Sơ đồ kiến trúc hệ thống" loading="lazy"></iframe></div>
+</div></section>
+
+<section role="tabpanel" id="du-lieu" data-name="Dữ liệu" class="band"><div class="wrap">
+<h2>Ưu tiên recall: bắt được nhiều khách churn với độ chính xác chấp nhận được</h2>
+<p>Mục tiêu là tìm sớm khách sắp rời mạng để đội chăm sóc gọi giữ chân.</p>
+<div class="callout"><b>26,5%</b>khách đã churn, tỷ lệ mất cân bằng khoảng 1 : 2,8</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Hạng mục</th><th>Giá trị</th></tr></thead><tbody>
+<tr><td>Nguồn</td><td>IBM Telco Customer Churn, 7.043 khách, 21 cột</td></tr>
+<tr><td>Feature</td><td>17 cột gốc + 3 feature tự tạo (<code>total_services</code>, <code>support_services</code>, <code>charge_ratio</code>) → 45 cột sau one-hot</td></tr>
+<tr><td>Chia tập</td><td>Phân tầng 70/15/15, seed 42: train 4.930, val 1.056, test 1.057</td></tr>
+<tr><td>Truy vết</td><td><code>data/manifest.json</code> lưu URL và sha256; split lưu trong <code>splits/split_v1.json</code></td></tr>
+</tbody></table></div>
+<p class="note">Dữ liệu là ảnh chụp tại một thời điểm, không có trục thời gian, nên không chia tập theo thời gian được.</p>
+</div></section>
+
+<section role="tabpanel" id="mo-hinh" data-name="Mô hình" class="band"><div class="wrap">
+<h2>XGBoost có AP trên val cao nhất và được chọn làm champion</h2>
+<p>Mọi lựa chọn đều dựa trên tập val; tập test chỉ chạy đúng một lần.</p>
+<div class="bars" id="bars"></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Thí nghiệm</th><th>Mô hình</th><th>Xử lý mất cân bằng</th><th>AP (val)</th></tr></thead><tbody id="exp"></tbody></table></div>
+<h3>Hậu xử lý</h3>
+<p>Platt calibration (a = 0,974; b = −0,904). Ngưỡng 0,321 chọn theo F1, ràng buộc recall ≥ 0,70 và precision ≥ 0,50.</p>
+<h3>Trên test (một lần, đã khóa)</h3>
+<p>AP 0,659 [0,601; 0,714], ROC-AUC 0,837, precision 0,528, recall 0,736, Brier 0,139, lift top 10% gấp 2,96 lần.</p>
+</div></section>
+
+<section role="tabpanel" id="phuc-vu" data-name="Phục vụ (API)" class="band"><div class="wrap">
+<h2>Một request <code>/predict</code> đi qua sáu bước</h2>
+<p>Input là 17 trường của một khách. Output là điểm, mức rủi ro, lý do và hành động gợi ý. Mọi tham số đã nằm sẵn trong bundle, API chỉ áp dụng lại.</p>
+<ol class="flow">
+<li><b>Kiểm tra đầu vào</b> bằng Pydantic; NaN hoặc vô cực trả về lỗi 422.</li>
+<li><b>Preprocessor</b> (fit trên train) mã hóa thành 45 cột.</li>
+<li><b>XGBoost</b> cho logit, Platt chuyển thành xác suất <code>churn_score</code>.</li>
+<li><b>Chia mức rủi ro</b> theo hai ngưỡng 0,321 và 0,645.</li>
+<li><b>SHAP</b> gộp về 20 feature, chọn hai lý do chính rồi đổi thành hành động giữ chân. Khách low hoặc khi SHAP lỗi thì dùng luật cố định.</li>
+<li><b>Ghi metric</b> cho Prometheus: phân bố điểm, mức rủi ro, hành động, các bin drift.</li>
+</ol>
+<h3>Mức rủi ro theo điểm</h3>
+<div class="risk" role="img" aria-label="Low dưới 0,321; medium từ 0,321 đến dưới 0,645; high từ 0,645"><div style="width:32.1%;background:var(--green)">low</div><div style="width:32.4%;background:var(--orange)">medium</div><div style="flex:1;background:var(--pink)">high</div></div>
+<p class="note">0 → 0,321 → 0,645 → 1. Mức high là khoảng 10% khách rủi ro nhất.</p>
+<p>Trang <code>/ui</code> cho đội chăm sóc xem danh sách khách theo mức rủi ro, xem chi tiết từng khách và thử kịch bản “nếu … thì sao”.</p>
+</div></section>
+
+<section role="tabpanel" id="mlops" data-name="MLOps" class="band"><div class="wrap">
+<h2>Lên production qua pull request, lỗi thì tự quay lại bản trước</h2>
+<p>Mọi thành phần chạy bằng Docker Compose trên một máy.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Khâu</th><th>Cách làm</th><th>Lệnh</th></tr></thead><tbody id="ops"></tbody></table></div>
+</div></section>
+
+<section role="tabpanel" id="trach-nhiem" data-name="AI có trách nhiệm" class="band"><div class="wrap">
+<h2>Hành động gợi ý không dựa vào giới tính hay tuổi; chênh lệch được công bố</h2>
+<ul class="pts">
+<li><b>Công bằng:</b> FPR ở khách cao tuổi cao hơn +0,16 trên bảng gộp val + test (khoảng tin cậy 95% từ +0,09 đến +0,23). Mức chênh này được báo cáo và gắn cờ. Nhóm cố ý không đặt ngưỡng riêng theo tuổi, vì như vậy phải dùng tuổi khi ra quyết định.</li>
+<li><b>Giải thích:</b> SHAP cho biết model dựa vào yếu tố nào (Contract, tenure, InternetService đứng đầu), không phải nguyên nhân khách rời đi.</li>
+<li><b>Rò rỉ dữ liệu:</b> preprocessor, calibration và ngưỡng chỉ học trên train/val; test chạy đúng một lần.</li>
+<li><b>Hạn chế:</b> dữ liệu ghi nhận lúc khách đã churn, nên kết quả thực tế có thể thấp hơn. Val được dùng lại cho nhiều quyết định. Chưa có kiểm định A/B về hiệu quả giữ chân.</li>
+<li><b>Khi đưa lên thật:</b> cần dữ liệu có mốc thời gian để chia theo thời gian, cần nhóm đối chứng để đo uplift, và chuyển MLflow sang Postgres + S3 thay cho SQLite.</li>
+</ul>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">DDM501 · customer-churn-prediction · số liệu lấy từ <code>reports/</code> của repo</div></footer>
+
+<script>{
+const exps=[["E00","Đoán theo tỷ lệ churn","—",0.265,"0,265"],["E01","Logistic Regression","<code>class_weight</code> balanced",0.641,"0,641"],["E02 (champion)","XGBoost","<code>scale_pos_weight</code> ≈ 2,76",0.668,"0,668"],["E03","MLP, 3 seed","không trọng số",0.656,"0,656 ± 0,011"],["E04","MLP, 3 seed","<code>pos_weight</code>",0.650,"0,650 ± 0,009"]];
+document.getElementById('exp').innerHTML=exps.map(e=>`<tr${e[0].startsWith('E02')?' class="hl"':''}><td>${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[4]}</td></tr>`).join('');
+document.getElementById('bars').innerHTML=exps.map(e=>`<div class="bar${e[0]==='E00'?' base':''}"><span>${e[0].replace(' (champion)','')} · ${e[1].replace('Đoán theo tỷ lệ churn','baseline')}</span><i class="${e[0].startsWith('E02')?'ch':''}" style="width:${(e[3]/0.7*100).toFixed(1)}%"></i><em>${e[4]}</em></div>`).join('');
+const ops=[["Tracking và registry","MLflow lưu param, metric, artifact (model card, biểu đồ, SHAP, fairness). Alias <code>champion</code> là bản đang chạy, <code>challenger</code> là bản mới nhất qua gate","<code>make registry</code>, <code>make promote</code>"],
+["CI","<code>release.yml</code> chạy CI (ruff, pytest coverage ≥ 75%, promtool, smoke container) rồi mới build image","push lên <code>main</code>"],
+["Đóng gói","Image đẩy lên GHCR, tag là git SHA; sau đó rehearse-deploy chạy thử chính image đó","tự động"],
+["Deploy (GitOps)","Sửa <code>deploy/production.env</code> qua PR; deploy agent kéo về mỗi 5 phút, kiểm tra <code>/ready</code> và smoke, lỗi thì tự quay lại bản trước","<code>make deploy-once</code>"],
+["Giám sát","Prometheus tính PSI từng feature trong 15 phút; cảnh báo ApiDown, HighErrorRate, FeatureDrift, ScoreDrift (PSI &gt; 0,2), RetrainFailed, DeployFailed; Grafana có dashboard Executive và Operations","<code>make drift-demo</code>"],
+["Retrain","Chạy thứ Hai 02:00 UTC; chỉ promote khi AP không thấp hơn champion quá 0,01, chênh lệch FPR nhóm cao tuổi không tệ hơn 0,05 và các dòng golden đều đúng","<code>make retrain</code>"]];
+document.getElementById('ops').innerHTML=ops.map(o=>`<tr><td><b>${o[0]}</b></td><td>${o[1]}</td><td>${o[2]}</td></tr>`).join('');
+const panels=[...document.querySelectorAll('section[role=tabpanel]')];
+const list=document.getElementById('tablist');
+list.innerHTML=panels.map(p=>`<button role="tab" id="t-${p.id}" aria-controls="${p.id}">${p.dataset.name}</button>`).join('');
+const tabs=[...list.children];
+function show(id,push){
+  const p=panels.find(x=>x.id===id)||panels[0];
+  panels.forEach(x=>x.classList.toggle('on',x===p));
+  tabs.forEach(t=>{const on=t.id==='t-'+p.id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;if(on)t.scrollIntoView({block:'nearest',inline:'nearest'})});
+  if(push&&location.hash!=='#'+p.id)history.replaceState(null,'','#'+p.id);
+}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>{show(t.id.slice(2),true);const n=document.querySelector('nav.tabs');if(n.getBoundingClientRect().top<=0)n.scrollIntoView()});
+  t.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;const n=tabs[(i+d+tabs.length)%tabs.length];n.focus();n.click()})});
+addEventListener('hashchange',()=>show(location.hash.slice(1),false));
+show(location.hash.slice(1),false);
+}</script>
+</body></html>
