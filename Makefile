@@ -8,7 +8,7 @@ PROM_IMAGE := prom/prometheus:v3.16.0
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
-.PHONY: setup data lint test test-real fixture train-local train evaluate-test build up down \
+.PHONY: setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly survival
 
@@ -72,6 +72,9 @@ shap:
 
 anomaly:
 	$(BIN)/python scripts/try_anomaly.py
+
+dl-research:
+	$(BIN)/python scripts/dl_benchmark.py 2
 
 survival:
 	$(BIN)/python scripts/survival_curve.py

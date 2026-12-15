@@ -84,14 +84,15 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 
 <main>
 <section role="tabpanel" id="tong-quan" data-name="Tổng quan" class="band"><div class="wrap">
-<h2>Từ CSV tới API có giám sát, qua năm chặng</h2>
+<h2>Từ CSV tới API có giám sát, đủ ba vòng CI, CD và CT</h2>
 <p class="lead">Đội chăm sóc nhận danh sách khách xếp theo nguy cơ. Mỗi khách có điểm, mức rủi ro, hai lý do chính và một hành động gợi ý. Bản model nào đang chạy do MLflow quyết định, qua alias <code>champion</code>.</p>
 <ol class="steps">
-<li style="--c:var(--blue)"><b>Dữ liệu</b><span>7.043 khách, kiểm tra sha256, chia 70/15/15 phân tầng</span></li>
-<li style="--c:var(--blue)"><b>Huấn luyện</b><span>5 thí nghiệm E00–E04, chọn XGBoost theo AP trên val, Platt và ngưỡng 0,321</span></li>
+<li style="--c:var(--pink)"><b>Data pipeline</b><span>Tải và khoá SHA-256, kiểm tra theo schema, làm sạch, chia 70/15/15, fit tiền xử lý trên train</span></li>
+<li style="--c:var(--teal)"><b>Huấn luyện</b><span>5 thí nghiệm E00–E04, chọn XGBoost theo AP trên val, Platt và ngưỡng 0,321</span></li>
 <li style="--c:var(--orange)"><b>Phục vụ</b><span>FastAPI <code>/predict</code>, <code>/explain</code>, trang <code>/ui</code> cho đội CSKH</span></li>
 <li style="--c:var(--green)"><b>Giám sát</b><span>Prometheus tính PSI từng feature, 6 cảnh báo, 2 dashboard Grafana</span></li>
-<li style="--c:var(--purple)"><b>Triển khai và retrain</b><span>CI, ảnh GHCR, deploy kiểu GitOps có rollback, retrain hằng tuần qua quality gate</span></li>
+<li style="--c:var(--purple)"><b>CI/CD</b><span>CI kiểm tra mọi commit, image lên GHCR, CD kiểu GitOps có rollback tự động</span></li>
+<li style="--c:var(--green)"><b>CT</b><span>Huấn luyện lại theo lịch khi có dữ liệu mới, qua quality gate, người duyệt mới promote</span></li>
 </ol>
 <div class="two">
 <div><h3>Kết quả test (chạy một lần, đã khóa)</h3>
@@ -102,8 +103,8 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 </div></section>
 
 <section role="tabpanel" id="kien-truc" data-name="Kiến trúc" class="band"><div class="wrap">
-<h2>Bốn vùng, năm luồng, một bundle model</h2>
-<p>Bấm vào một luồng ở góc trên để làm nổi nó, hoặc bấm một thành phần để xem chi tiết. Nét đứt là luồng triển khai.</p>
+<h2>Sáu vùng: data pipeline, huấn luyện, phục vụ, giám sát, CI/CD và CT</h2>
+<p>Bấm vào một luồng ở góc trên để làm nổi nó, hoặc bấm một thành phần để xem chi tiết. Nét đứt là hai vòng tự động CI/CD và CT.</p>
 <div class="archbox"><iframe src="arch.html" title="Sơ đồ kiến trúc hệ thống" loading="lazy"></iframe></div>
 </div></section>
 
@@ -149,8 +150,8 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 </div></section>
 
 <section role="tabpanel" id="mlops" data-name="MLOps" class="band"><div class="wrap">
-<h2>Lên production qua pull request, lỗi thì tự quay lại bản trước</h2>
-<p>Mọi thành phần chạy bằng Docker Compose trên một máy.</p>
+<h2>Ba vòng tự động: CI cho code, CD cho triển khai, CT cho model</h2>
+<p>Mọi thành phần chạy bằng Docker Compose trên một máy. Lên production luôn qua pull request hoặc người duyệt, lỗi thì tự quay lại bản trước.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Khâu</th><th>Cách làm</th><th>Lệnh</th></tr></thead><tbody id="ops"></tbody></table></div>
 </div></section>
 
@@ -172,12 +173,13 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 const exps=[["E00","Đoán theo tỷ lệ churn","—",0.265,"0,265"],["E01","Logistic Regression","<code>class_weight</code> balanced",0.641,"0,641"],["E02 (champion)","XGBoost","<code>scale_pos_weight</code> ≈ 2,76",0.668,"0,668"],["E03","MLP, 3 seed","không trọng số",0.656,"0,656 ± 0,011"],["E04","MLP, 3 seed","<code>pos_weight</code>",0.650,"0,650 ± 0,009"]];
 document.getElementById('exp').innerHTML=exps.map(e=>`<tr${e[0].startsWith('E02')?' class="hl"':''}><td>${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[4]}</td></tr>`).join('');
 document.getElementById('bars').innerHTML=exps.map(e=>`<div class="bar${e[0]==='E00'?' base':''}"><span>${e[0].replace(' (champion)','')} · ${e[1].replace('Đoán theo tỷ lệ churn','baseline')}</span><i class="${e[0].startsWith('E02')?'ch':''}" style="width:${(e[3]/0.7*100).toFixed(1)}%"></i><em>${e[4]}</em></div>`).join('');
-const ops=[["Tracking và registry","MLflow lưu param, metric, artifact (model card, biểu đồ, SHAP, fairness). Alias <code>champion</code> là bản đang chạy, <code>challenger</code> là bản mới nhất qua gate","<code>make registry</code>, <code>make promote</code>"],
-["CI","<code>release.yml</code> chạy CI (ruff, pytest coverage ≥ 75%, promtool, smoke container) rồi mới build image","push lên <code>main</code>"],
+const ops=[["Data pipeline","<code>make data</code> tải CSV từ commit cố định và khoá SHA-256 trong <code>data/manifest.json</code>; <code>validate()</code> kiểm 7 nhóm luật theo <code>schema.yaml</code>; <code>clean()</code>; chia phân tầng 70/15/15 lưu <code>splits/split_v1.json</code>; tiền xử lý fit trên train và nằm trong bundle","<code>make data</code>"],
+["Tracking và registry","MLflow lưu param, metric, artifact (model card, biểu đồ, SHAP, fairness). Alias <code>champion</code> là bản đang chạy, <code>challenger</code> là bản mới nhất qua gate","<code>make registry</code>, <code>make promote</code>"],
+["CI (tích hợp liên tục)","<code>release.yml</code> chạy CI (ruff, pytest coverage ≥ 75%, promtool, smoke container) rồi mới build image","push lên <code>main</code>"],
 ["Đóng gói","Image đẩy lên GHCR, tag là git SHA; sau đó rehearse-deploy chạy thử chính image đó","tự động"],
-["Deploy (GitOps)","Sửa <code>deploy/production.env</code> qua PR; deploy agent kéo về mỗi 5 phút, kiểm tra <code>/ready</code> và smoke, lỗi thì tự quay lại bản trước","<code>make deploy-once</code>"],
+["CD (GitOps)","Sửa <code>deploy/production.env</code> qua PR; deploy agent kéo về mỗi 5 phút, kiểm tra <code>/ready</code> và smoke, lỗi thì tự quay lại bản trước","<code>make deploy-once</code>"],
 ["Giám sát","Prometheus tính PSI từng feature trong 15 phút; cảnh báo ApiDown, HighErrorRate, FeatureDrift, ScoreDrift (PSI &gt; 0,2), RetrainFailed, DeployFailed; Grafana có dashboard Executive và Operations","<code>make drift-demo</code>"],
-["Retrain","Chạy thứ Hai 02:00 UTC; chỉ promote khi AP không thấp hơn champion quá 0,01, chênh lệch FPR nhóm cao tuổi không tệ hơn 0,05 và các dòng golden đều đúng","<code>make retrain</code>"]];
+["CT (huấn luyện liên tục)","Chạy thứ Hai 02:00 UTC khi có file mới trong <code>data/incoming/</code>; chạy lại validate và clean, train v(N+1); chỉ đề cử challenger khi AP không thấp hơn champion quá 0,01, chênh lệch FPR nhóm cao tuổi không tệ hơn 0,05 và các dòng golden đều đúng","<code>make retrain</code>"]];
 document.getElementById('ops').innerHTML=ops.map(o=>`<tr><td><b>${o[0]}</b></td><td>${o[1]}</td><td>${o[2]}</td></tr>`).join('');
 const panels=[...document.querySelectorAll('section[role=tabpanel]')];
 const list=document.getElementById('tablist');
