@@ -139,9 +139,10 @@ E05 and E06 are research experiments (`make anomaly`, `reports/anomaly_baselines
 validation, never on the locked test split. They did not replace the serving model.
 
 Deep learning follow-up (`make dl-research`, `reports/dl_research.md`): 2 × 5-fold CV on
-train + val compared the E03 MLP with MLP + numeric embeddings, TabM and FT-Transformer. The best
-neural nets tie XGBoost (+0.006 to +0.008 AP, under 2 SE); only a blend of XGB + TabM + LR beats it
-on every fold (+0.011). XGBoost stays the champion for explainability and simplicity.
+train + val. Trained neural nets (MLP + numeric embeddings, TabM) only tie XGBoost and
+FT-Transformer trails it. Pretrained tabular transformers (TabPFN v2, TabICL) beat it on all
+10 folds (+0.016 to +0.017 AP, about 4 SE). XGBoost stays the API champion for latency and exact
+SHAP; TabPFN v2 is the candidate for batch scoring.
 
 Champion rule: best validation AP, simplest model within 0.01 → E02 XGBoost (`models/v1`),
 threshold 0.321. `models/v2` is the E03 MLP (val AP 0.661, seed 42), kept for the promote /

@@ -202,6 +202,48 @@ def fit_torch(kind, X, y, Xes, yes, cards, seed):
     return lambda A: predict(model, torch.tensor(A, dtype=torch.float32))
 
 
+def fit_foundation(kind, frame, y, schema, fit_i, te_idx):
+    """Pretrained tabular transformers: in-context learning on the fitting rows, no training.
+
+    Native inputs: 6 numeric columns + 14 categoricals as integer codes (declared categorical).
+    """
+    from churn.features import CATEGORICAL, ENGINEERED, NUMERIC_RAW
+
+    num = frame[NUMERIC_RAW + ENGINEERED].to_numpy(float)
+    codes = [
+        frame[c].map({v: i for i, v in enumerate(schema["categorical"][c])}).to_numpy(float)
+        for c in CATEGORICAL
+    ]
+    A = np.hstack([num, np.stack(codes, 1)])
+    cat_idx = list(range(num.shape[1], A.shape[1]))
+    if kind == "tabpfn_v2":
+        from tabpfn import TabPFNClassifier
+        from tabpfn.constants import ModelVersion
+
+        m = TabPFNClassifier.create_default_for_version(
+            ModelVersion.V2,  # v2 weights: Prior Labs License (Apache 2.0 + attribution)
+            categorical_features_indices=cat_idx,
+            device="cpu",
+            ignore_pretraining_limits=True,
+        )
+    else:
+        from tabicl import TabICLClassifier
+
+        m = TabICLClassifier(device="cpu", random_state=42)
+    m.fit(A[fit_i], y[fit_i])
+    p = np.clip(m.predict_proba(A[te_idx])[:, 1], 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def _has_foundation() -> bool:
+    try:
+        import tabicl  # noqa: F401
+        import tabpfn  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def fit_xgb(X, y, Xes, yes, cfg, seed):
     from xgboost import XGBClassifier
 
@@ -219,23 +261,29 @@ def fit_lr(X, y, cfg):
 
 
 KINDS = ["lr", "xgb", "mlp_base", "mlp_plr", "tabm", "ftt"]
+FOUNDATION = ["tabicl", "tabpfn_v2"]  # used only if installed
+
+
+def _split(rep, fold, tr_idx, y):
+    from sklearn.model_selection import train_test_split
+
+    seed = 1000 * rep + fold
+    fit_i, es_i = train_test_split(tr_idx, test_size=0.15, stratify=y[tr_idx], random_state=seed)
+    return seed, fit_i, es_i
 
 
 def run_fold(args):
+    """Trained models. Imports xgboost before torch (the other order segfaults on macOS)."""
     rep, fold, tr_idx, te_idx = args
-    from sklearn.metrics import average_precision_score, roc_auc_score
-    from sklearn.model_selection import train_test_split
-
     from churn.features import build_preprocessor
 
     frame, y, schema, cfg, cards = load_xy()
-    seed = 1000 * rep + fold
-    fit_i, es_i = train_test_split(tr_idx, test_size=0.15, stratify=y[tr_idx], random_state=seed)
+    seed, fit_i, es_i = _split(rep, fold, tr_idx, y)
     pre = build_preprocessor(schema).fit(frame.iloc[fit_i])
     T = lambda idx: np.asarray(pre.transform(frame.iloc[idx]), dtype=np.float32)  # noqa: E731
     X, Xes, Xte = T(fit_i), T(es_i), T(te_idx)
-    yf, yes, yte = y[fit_i], y[es_i], y[te_idx]
-    out, logits = {}, {}
+    yf, yes = y[fit_i], y[es_i]
+    logits, secs = {}, {}
     for kind in KINDS:
         t0 = time.time()
         if kind == "lr":
@@ -244,23 +292,34 @@ def run_fold(args):
             f = fit_xgb(X, yf, Xes, yes, cfg, seed)
         else:
             f = fit_torch(kind, X, yf, Xes, yes, cards, seed)
-        z = f(Xte)
-        logits[kind] = z
-        out[kind] = {
-            "ap": average_precision_score(yte, z),
-            "auc": roc_auc_score(yte, z),
-            "sec": time.time() - t0,
-        }
-    zs = lambda k: (logits[k] - logits[k].mean()) / logits[k].std()  # noqa: E731
-    blends = {
-        "xgb+tabm": ["xgb", "tabm"],
-        "xgb+lr": ["xgb", "lr"],
-        "xgb+tabm+lr": ["xgb", "tabm", "lr"],
-    }
-    for name, ks in blends.items():
-        z = sum(zs(k) for k in ks) / len(ks)
-        out[name] = {"ap": average_precision_score(yte, z), "auc": roc_auc_score(yte, z), "sec": 0}
-    return rep, fold, out
+        logits[kind], secs[kind] = f(Xte), time.time() - t0
+    return rep, fold, logits, secs
+
+
+def run_fold_foundation(args):
+    """Pretrained models, in their own processes: torch must load before sklearn here."""
+    import torch
+
+    torch.set_num_threads(2)
+    rep, fold, tr_idx, te_idx = args
+    frame, y, schema, _cfg, _cards = load_xy()
+    _seed, fit_i, _es_i = _split(rep, fold, tr_idx, y)  # same fitting rows as the trained models
+    logits, secs = {}, {}
+    for kind in FOUNDATION:
+        t0 = time.time()
+        logits[kind] = fit_foundation(kind, frame, y, schema, fit_i, te_idx)
+        secs[kind] = time.time() - t0
+    return rep, fold, logits, secs
+
+
+BLENDS = {
+    "xgb+tabm": ["xgb", "tabm"],
+    "xgb+lr": ["xgb", "lr"],
+    "xgb+tabm+lr": ["xgb", "tabm", "lr"],
+    "xgb+tabpfn": ["xgb", "tabpfn_v2"],
+    "tabpfn+tabicl": ["tabpfn_v2", "tabicl"],
+    "xgb+tabpfn+tabicl": ["xgb", "tabpfn_v2", "tabicl"],
+}
 
 
 def main():
@@ -273,13 +332,38 @@ def main():
         skf = StratifiedKFold(5, shuffle=True, random_state=rep)
         for fold, (a, b) in enumerate(skf.split(np.zeros(len(y)), y)):
             jobs.append((rep, fold, a, b))
+    import multiprocessing as mp
+
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    ctx = mp.get_context("spawn")
+    logits: dict = {(r, f): {} for r, f, *_ in jobs}
+    secs: dict = {(r, f): {} for r, f, *_ in jobs}
+    passes = [(run_fold, 12)] + ([(run_fold_foundation, 5)] if _has_foundation() else [])
+    for fn, workers in passes:
+        with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
+            for rep, fold, lg, sc in ex.map(fn, jobs):
+                logits[rep, fold] |= lg
+                secs[rep, fold] |= sc
+                print(f"{fn.__name__} rep {rep} fold {fold} done", flush=True)
     rows = []
-    with ProcessPoolExecutor(max_workers=min(len(jobs), 12)) as ex:
-        for rep, fold, out in ex.map(run_fold, jobs):
-            for k, v in out.items():
-                rows.append({"rep": rep, "fold": fold, "model": k, **v})
-            aps = " ".join(f"{k}={v['ap']:.3f}" for k, v in out.items())
-            print(f"rep {rep} fold {fold}: {aps}", flush=True)
+    for rep, fold, _a, te_idx in jobs:
+        yte, lg = y[te_idx], logits[rep, fold]
+        zs = {k: (v - v.mean()) / v.std() for k, v in lg.items()}
+        for name, ks in BLENDS.items():
+            if all(k in lg for k in ks):
+                lg[name] = sum(zs[k] for k in ks) / len(ks)
+        for k, z in lg.items():
+            rows.append(
+                {
+                    "rep": rep,
+                    "fold": fold,
+                    "model": k,
+                    "ap": average_precision_score(yte, z),
+                    "auc": roc_auc_score(yte, z),
+                    "sec": secs[rep, fold].get(k, 0.0),
+                }
+            )
     df = pd.DataFrame(rows)
     df.to_csv(REPO / "reports/dl_research_folds.csv", index=False)
     piv = df.pivot_table(index=["rep", "fold"], columns="model", values="ap")
