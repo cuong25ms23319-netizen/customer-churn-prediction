@@ -130,6 +130,24 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 <p>Platt calibration (a = 0,974; b = −0,904). Ngưỡng 0,321 chọn theo F1, ràng buộc recall ≥ 0,70 và precision ≥ 0,50.</p>
 <h3>Trên test (một lần, đã khóa)</h3>
 <p>AP 0,659 [0,601; 0,714], ROC-AUC 0,837, precision 0,528, recall 0,736, Brier 0,139, lift top 10% gấp 2,96 lần.</p>
+<h3>Nghiên cứu thêm: deep learning có vượt được XGBoost không?</h3>
+<p>Một lần val chỉ có 1.056 dòng, quá ít để tách hai model chênh nhau 0,01 AP. Vì vậy nhóm đo lại bằng 2 × 5-fold CV trên train + val (10 lần chấm), test vẫn khóa. Mọi model dùng cùng các dòng để học.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Loại</th><th>Mô hình</th><th>AP (CV)</th><th>Hơn XGBoost</th><th>Số fold thắng</th></tr></thead><tbody>
+<tr class="hl"><td>Transformer học sẵn</td><td>TabPFN v2</td><td>0,673</td><td>+0,017 (≈ 4 SE)</td><td>10/10</td></tr>
+<tr class="hl"><td>Transformer học sẵn</td><td>TabICL</td><td>0,673</td><td>+0,016</td><td>10/10</td></tr>
+<tr><td>Ghép model</td><td>XGBoost + TabM + LR</td><td>0,668</td><td>+0,011</td><td>10/10</td></tr>
+<tr><td>Mạng tự train</td><td>MLP + embedding số (PLR)</td><td>0,665</td><td>+0,008</td><td>6/10</td></tr>
+<tr><td>Mạng tự train</td><td>TabM (ICLR 2025)</td><td>0,663</td><td>+0,006</td><td>5/10</td></tr>
+<tr><td>Champion</td><td>XGBoost (E02)</td><td>0,657</td><td>—</td><td>—</td></tr>
+<tr><td>Mạng tự train</td><td>MLP hiện tại (E03)</td><td>0,654</td><td>−0,003</td><td>3/10</td></tr>
+<tr><td>Transformer tự train</td><td>FT-Transformer</td><td>0,653</td><td>−0,004</td><td>6/10</td></tr>
+</tbody></table></div>
+<ul class="pts">
+<li><b>Mạng tự train chỉ hòa XGBoost.</b> Khoảng 6 nghìn dòng và 20 feature là quá ít; FT-Transformer chậm hơn khoảng 750 lần mà còn kém hơn.</li>
+<li><b>Transformer đã học sẵn trên hàng triệu bảng giả lập (TabPFN v2, TabICL) thắng cả 10 fold</b>, không cần chỉnh tham số. Mức tăng thật nhưng nhỏ, khoảng 2,5%.</li>
+<li><b>API vẫn giữ XGBoost:</b> dự đoán trong vài ms và SHAP chính xác (TreeExplainer). TabPFN chạy chậm trên CPU, không có SHAP chính xác, và chưa thể kiểm chứng trên test đã khóa. Hướng hợp lý là dùng TabPFN v2 cho chấm điểm hằng đêm cả danh sách khách.</li>
+</ul>
+<p class="note">Chi tiết: <code>reports/dl_research.md</code>, chạy lại bằng <code>make dl-research</code>. Chỉ dùng trọng số TabPFN v2 (Apache 2.0 kèm ghi nguồn); bản 2.5 trở đi chỉ cho dùng phi thương mại.</p>
 </div></section>
 
 <section role="tabpanel" id="phuc-vu" data-name="Phục vụ (API)" class="band"><div class="wrap">
