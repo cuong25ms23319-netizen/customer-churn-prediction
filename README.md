@@ -112,7 +112,7 @@ Interactive system diagram (open in a browser; click a component or a flow):
 ├── docs/
 │   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION_PROPOSAL.md
 │   ├── evidence/           Grafana screenshots used in this README
-│   └── presentation/       slides, MLflow flow diagrams, Q&A
+│   └── presentation/       slides, speaker transcript, MLflow flow diagrams, Q&A
 ├── .github/workflows/      ci.yml (lint, tests, image smoke), release.yml (publish image),
 │                           deploy.yml (deploy rehearsal)
 ├── Dockerfile, docker-compose.yml, Makefile

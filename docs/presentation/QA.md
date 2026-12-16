@@ -67,9 +67,12 @@ Luật chọn đặt trước: AP val cao nhất, chênh dưới 0,01 thì lấy
 (0,668) và đơn giản hơn MLP. Trên test, khoảng tin cậy của các model chồng nhau, nên test không
 phân biệt được chúng; nhóm không đổi lựa chọn sau khi xem test.
 
-**11. Deep learning (MLP) có lợi gì không?**
-Không hơn XGBoost trên dữ liệu bảng 20 cột này. MLP E03 được giữ làm `v2` để demo đổi model và
-rollback. Đây cũng là kết quả thường thấy: dữ liệu bảng nhỏ, cây tăng cường thường thắng.
+**11. Deep learning có lợi gì không?**
+Mạng tự huấn luyện thì không: MLP, TabM, FT-Transformer chỉ ngang hoặc kém XGBoost, vì khoảng 6.000
+khách là quá ít. Transformer đã học sẵn thì có: TabPFN v2 và TabICL thắng XGBoost cả 10 fold, hơn
+khoảng 0,016–0,017 AP (cross-validation trên train + val, `reports/dl_research.md`). API vẫn giữ
+XGBoost vì nhanh và có SHAP chính xác; TabPFN v2 được đề xuất cho chấm điểm hằng đêm. MLP E03 được
+giữ làm `v2` để demo đổi model và rollback.
 
 **12. Sao thử autoencoder và One-Class SVM (E05, E06)?**
 Để kiểm tra ý tưởng "khách sắp rời là khách khác thường". Cả hai chỉ học khách không churn. Kết
@@ -111,8 +114,8 @@ liệu là một lần chụp.
 
 **19. Model mang lại bao nhiêu tiền?**
 Theo giả định minh hoạ (gọi $10 + một tháng cước ưu đãi, 30% khách ở lại, giữ được = 12 tháng
-cước): khoảng $26K trên 1.056 khách của tập val. Trên 7.043 khách, dashboard tính lợi nhuận kỳ
-vọng khoảng $160K. Con số phụ thuộc giả định; công ty cần thay bằng chi phí thật.
+cước): khoảng $26K trên 1.056 khách của tập val. Trên 7.043 khách, cùng công thức cho lợi nhuận kỳ
+vọng khoảng $173K nếu gọi 2.593 khách từ mức trung bình trở lên. Con số phụ thuộc giả định; công ty cần thay bằng chi phí thật.
 
 **20. Nếu tỉ lệ giữ chân chỉ 20% thì sao?**
 Ngưỡng tốt nhất dời lên 0,42, lãi $9.495 so với $6.487 ở ngưỡng 0,32. Đổi giả định trong
@@ -148,8 +151,8 @@ chối và trả 503 trên `/ready`, `/predict`, chứ không phục vụ model 
 
 **26. Giám sát những gì?**
 Độ trễ, lỗi, số request; số khách theo mức rủi ro, hợp đồng; hành động gợi ý; drift (PSI) của input
-và điểm số; trạng thái retrain và deploy. Cảnh báo: ApiDown, HighErrorRate, độ trễ cao, drift, retrain
-lỗi.
+và điểm số; trạng thái retrain và deploy. Sáu cảnh báo: ApiDown, HighErrorRate,
+FeatureDrift, ScoreDrift, RetrainFailed, DeployFailed.
 
 **27. Phát hiện drift thế nào? Có đo được độ chính xác sau khi triển khai không?**
 Mỗi bundle lưu phân phối của tập train. API đếm request vào cùng các khoảng, Prometheus tính PSI;
@@ -157,7 +160,7 @@ PSI > 0,2 thì cảnh báo. Độ chính xác sau triển khai thì không đo �
 là hạn chế.
 
 **28. Retrain tự động có an toàn không?**
-Retrainer chạy thứ Hai 02:00, chỉ khi có dữ liệu mới. Model mới phải qua cổng: AP không kém champion
+Retrainer chạy thứ Hai 02:00 UTC (9 giờ sáng Việt Nam), chỉ khi có dữ liệu mới. Model mới phải qua cổng: AP không kém champion
 quá 0,01, không làm chênh FPR khách cao tuổi tệ hơn quá 0,05, qua golden rows. Qua thì thành
 `challenger`; người duyệt mới promote thành `champion`. Tập test vẫn khoá.
 
