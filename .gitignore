@@ -15,6 +15,7 @@ htmlcov/
 
 # automation state (local)
 ops/status/
+ops/alerts/
 data/incoming/
 .env.prev
 .deploy.lock/

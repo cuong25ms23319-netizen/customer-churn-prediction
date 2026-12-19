@@ -17,6 +17,8 @@ def test_prometheus_and_alerts():
     assert prom["rule_files"] == ["/etc/prometheus/alerts.yml"]
     jobs = {j["job_name"]: j["static_configs"][0]["targets"] for j in prom["scrape_configs"]}
     assert jobs == {"churn-api": ["api:8000"], "churn-ops": ["ops-exporter:9101"]}
+    targets = prom["alerting"]["alertmanagers"][0]["static_configs"][0]["targets"]
+    assert targets == ["notifier:9094"]  # the alert inbox
     alerts = _yaml("monitoring/prometheus/alerts.yml")
     all_rules = [r for g in alerts["groups"] for r in g["rules"]]
     rules = {r["alert"]: r for r in all_rules if "alert" in r}
@@ -77,7 +79,9 @@ def test_compose():
         "trainer",
         "retrainer",
         "ops-exporter",
+        "notifier",
     }
+    assert services["notifier"]["ports"] == ["9094:9094"]
     assert services["retrainer"]["profiles"] == ["ops"]
     assert "./ops/status:/app/ops/status:ro" in services["ops-exporter"]["volumes"]
     assert "5001:5000" in services["mlflow"]["ports"]

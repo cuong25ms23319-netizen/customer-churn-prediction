@@ -322,7 +322,7 @@ Người duyệt xem kết quả rồi chạy lệnh promote, nhãn champion chu
 
 Đây là trang đội chăm sóc dùng hằng ngày. Hàng trên cho biết có 811 khách rủi ro cao, chiếm 14,2% tổng cước tháng. Bên dưới là danh sách xếp từ rủi ro cao nhất.
 
-Bấm vào một khách sẽ thấy điểm, hành động gợi ý và biểu đồ lý do.
+Bấm vào một khách sẽ thấy điểm, hành động gợi ý và biểu đồ lý do. Với khách 7216-EWTRS, hệ thống gợi ý trao đổi về hợp đồng dài hơn, vì khách ở mức rủi ro cao và đang dùng hợp đồng theo tháng.
 
 Nhân viên còn có thể thử thay đổi. Khách này đang ở mức 91%. Chuyển sang hợp đồng một năm, điểm còn 84%. Thêm hỗ trợ kỹ thuật và thanh toán tự động thì còn 71%. Đây là điểm của model khi đổi thông tin, không phải lời hứa khách sẽ ở lại.
 

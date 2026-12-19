@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Hộp thư cảnh báo</title>
+<style>
+/* Self-contained: no CDN, same look as the /ui page. */
+:root{
+  --bg:#faf9f5;--panel:#fff;--ink:#1a1915;--body:#3d3d3a;--muted:#73726c;--line:#e8e6dc;--soft:#f3f1e9;
+  --brand:#c2603f;--brand-soft:#f8ece6;--focus:#2f6fde;
+  --crit:#b93a3a;--crit-bg:#fbeae8;--warn:#a8650d;--warn-bg:#fbf0dc;--ok:#2f7d55;--ok-bg:#e6f2ea;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1f1e1c;--panel:#2a2927;--ink:#f3f1ea;--body:#c9c6bc;--muted:#9a978d;--line:#3b3a36;--soft:#33322f;
+  --brand:#e08a67;--brand-soft:#3a2a22;--focus:#8ab4ff;
+  --crit:#f08080;--crit-bg:#402322;--warn:#e6a850;--warn-bg:#3d2f18;--ok:#6cc79a;--ok-bg:#1d3529;
+}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;padding:0 20px;height:56px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top h1{font:600 17px/1.2 var(--serif);margin:0}
+.top .sub{font-size:12px;color:var(--muted)}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--body);background:var(--panel);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--crit)}
+.btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:13px;font-weight:550;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.page{max-width:780px;margin:0 auto;padding:20px}
+.day{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:18px 0 10px}
+.day::before,.day::after{content:"";flex:1;border-top:1px solid var(--line)}
+.msg{display:flex;gap:12px;padding:6px 0}
+.msg.new{animation:in .35s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.msg.new{animation:none}}
+.av{width:34px;height:34px;border-radius:9px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none;margin-top:2px}
+.av svg{width:18px;height:18px}
+.who{display:flex;align-items:baseline;gap:8px;font-size:13px}
+.who b{font-weight:650}
+.who time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.tag{font-size:10.5px;font-weight:650;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted);letter-spacing:.03em}
+.card{flex:1;border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:10px;background:var(--panel);padding:12px 14px;margin-top:6px}
+.card.critical{border-left-color:var(--crit)}.card.warning{border-left-color:var(--warn)}.card.resolved{border-left-color:var(--ok)}
+.head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:650}
+.chip.firing.critical{color:var(--crit);background:var(--crit-bg)}
+.chip.firing.warning,.chip.firing.none{color:var(--warn);background:var(--warn-bg)}
+.chip.resolved{color:var(--ok);background:var(--ok-bg)}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.card h2{font:600 17px/1.3 var(--serif);margin:8px 0 2px}
+.card .name{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.card p{margin:6px 0 0;color:var(--body)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:13px}
+dt{color:var(--muted)}dd{margin:0}
+.links{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.links .btn{height:28px;font-size:12.5px;border-radius:999px}
+.empty{text-align:center;color:var(--muted);padding:70px 20px}
+.empty h2{font:600 20px/1.3 var(--serif);color:var(--ink);margin:0 0 6px}
+.note{font-size:12px;color:var(--muted);text-align:center;margin:26px 0 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Hộp thư cảnh báo</h1><div class="sub">Tin nhắn từ Prometheus cho người vận hành</div></div>
+  <div class="sp"></div>
+  <span class="pill" id="state"><span class="dot"></span><span>Đang kết nối…</span></span>
+  <button class="btn" id="test" title="Thêm một tin thử, không có sự cố thật">Gửi tin thử</button>
+</header>
+<main class="page">
+  <div id="feed" aria-live="polite"></div>
+  <p class="note">Mỗi cảnh báo tạo một tin khi bắt đầu kêu và một tin khi hết. Trang tự cập nhật mỗi 3 giây.</p>
+</main>
+<script>
+"use strict";
+const HOST = location.hostname || "localhost";
+const LINKS = [["Prometheus", `http://${HOST}:9090/alerts`], ["Grafana", `http://${HOST}:3000`], ["API", `http://${HOST}:8000/ready`]];
+const SEVERITY = { critical: "Nghiêm trọng", warning: "Cảnh báo", none: "Thông tin" };
+const BELL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clock = t => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const day = t => new Date(t).toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" });
+let seen = null;  // ids already drawn; null until the first load
+
+function card(m, fresh) {
+  const firing = m.status === "firing";
+  const sev = SEVERITY[m.severity] ? m.severity : "none";
+  const rows = [];
+  if (firing && m.todo) rows.push(["Cần làm", m.todo]);
+  if (firing && m.auto) rows.push(["Máy đã làm", m.auto]);
+  if (!firing && m.minutes != null) rows.push(["Kéo dài", `${String(m.minutes).replace(".", ",")} phút`]);
+  const labels = Object.entries(m.labels || {}).map(([k, v]) => `${k}=${v}`).join(" · ");
+  if (labels) rows.push(["Nhãn", labels]);
+  return `<article class="msg ${fresh ? "new" : ""}"><div class="av" aria-hidden="true">${BELL}</div>
+    <div style="flex:1"><div class="who"><b>Giám sát churn-api</b><span class="tag">BOT</span><time datetime="${esc(m.time)}">${clock(m.time)}</time></div>
+    <div class="card ${firing ? sev : "resolved"}">
+      <div class="head"><span class="chip ${esc(m.status)} ${sev}"><i></i>${firing ? "Đang kêu" : "Đã hết"}</span>
+        <span class="chip ${firing ? "firing " + sev : "resolved"}" style="background:none;padding:0">${firing ? SEVERITY[sev] : "Đã xử lý xong"}</span>
+        ${m.test ? `<span class="tag">TIN THỬ</span>` : ""}</div>
+      <h2>${esc(m.title)}</h2><div class="name">${esc(m.name)}</div>
+      ${m.summary ? `<p>${esc(m.summary)}</p>` : ""}
+      ${rows.length ? `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+      ${firing ? `<div class="links">${LINKS.map(([t, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener">${t}</a>`).join("")}</div>` : ""}
+    </div></div></article>`;
+}
+
+function render(data) {
+  const first = seen === null;
+  const fresh = new Set(first ? [] : data.messages.filter(m => !seen.has(m.id)).map(m => m.id));
+  seen = new Set(data.messages.map(m => m.id));
+  const dot = document.querySelector("#state .dot"), text = document.querySelector("#state span:last-child");
+  dot.className = "dot " + (data.firing ? "bad" : "ok");
+  text.textContent = data.firing ? `${data.firing} cảnh báo đang kêu` : "Không có cảnh báo nào đang kêu";
+  document.title = (data.firing ? `(${data.firing}) ` : "") + "Hộp thư cảnh báo";
+  if (!data.messages.length) {
+    document.getElementById("feed").innerHTML = `<div class="empty"><h2>Chưa có tin nhắn nào</h2>Khi một cảnh báo kêu, tin nhắn sẽ hiện ở đây trong vòng vài giây.</div>`;
+    return;
+  }
+  let html = "", last = "";
+  for (const m of data.messages) {
+    const d = day(m.time);
+    if (d !== last) { html += `<div class="day">${d}</div>`; last = d; }
+    html += card(m, fresh.has(m.id));
+  }
+  document.getElementById("feed").innerHTML = html;
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/messages", { cache: "no-store" });
+    render(await r.json());
+  } catch {
+    document.querySelector("#state .dot").className = "dot";
+    document.querySelector("#state span:last-child").textContent = "Mất kết nối với hộp thư";
+  }
+}
+document.getElementById("test").onclick = async () => { await fetch("/api/test", { method: "POST", body: "{}" }); poll(); };
+poll();
+setInterval(poll, 3000);
+</script>
+</body>
+</html>

@@ -51,10 +51,10 @@ build:
 	docker compose build api
 
 up: build ops-dirs
-	docker compose up -d --wait api mlflow prometheus grafana ops-exporter
+	docker compose up -d --wait api mlflow prometheus grafana ops-exporter notifier
 
 ops-dirs:
-	mkdir -p ops/status data/incoming
+	mkdir -p ops/status ops/alerts data/incoming
 
 down:
 	docker compose down

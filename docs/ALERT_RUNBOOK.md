@@ -4,6 +4,11 @@ Cảnh báo chỉ báo, người vận hành xử lý. Ngoại lệ duy nhất: 
 bản cũ trước rồi mới báo. Luật nằm ở `monitoring/prometheus/alerts.yml`, xem trạng thái tại
 `http://localhost:9090/alerts`.
 
+Tin nhắn cảnh báo hiện ở **hộp thư cảnh báo**, `http://localhost:9094` (dịch vụ `notifier`,
+`src/churn/notifier.py`). Prometheus gửi cảnh báo tới đó; mỗi cảnh báo tạo một tin khi bắt đầu kêu
+và một tin khi hết, kèm việc cần làm lấy từ bảng dưới đây. Nút "Gửi tin thử" thêm một tin đánh dấu
+là tin thử. Trang `/ui` có nút "Cảnh báo" dẫn tới hộp thư và hiện số cảnh báo đang kêu.
+
 | Cảnh báo | Kêu khi nào | Máy tự làm | Người cần làm |
 | --- | --- | --- | --- |
 | `ApiDown` (critical) | Prometheus không lấy được số liệu từ API trong 1 phút | Không | Xem log, bật lại API |
@@ -47,6 +52,9 @@ make deploy-once                     # chạy lại deploy agent một lần
 
 ## Giới hạn
 
-- Chưa có Alertmanager: cảnh báo không gửi email hay tin nhắn, phải mở trang Prometheus hoặc Grafana.
+- Hộp thư cảnh báo là bản thay thế nhỏ cho Alertmanager và một kênh chat: không gộp nhóm, không tắt
+  tiếng, không gửi lại, không có đăng nhập. Môi trường thật dùng Alertmanager gửi tới Slack, Teams
+  hoặc email; chỉ cần đổi địa chỉ trong mục `alerting` của `prometheus.yml`.
+
 - Chưa có cảnh báo độ trễ.
 - Cửa sổ 1 phút và 15 phút là giá trị demo. Chạy thật nên dùng 5 phút cho API và từ 1 giờ cho drift.

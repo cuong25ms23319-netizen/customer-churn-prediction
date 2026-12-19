@@ -12,6 +12,7 @@ flowchart LR
     graf["grafana :3000<br/>dashboard churn-api"]
     retrainer["retrainer (profile ops)<br/>weekly, gated"]
     opsx["ops-exporter :9101<br/>ops/status/*.json"]
+    inbox["notifier :9094<br/>alert inbox (messages)"]
   end
   incoming[("data/incoming/*.csv")]
   agent(["deploy agent (host cron)<br/>scripts/deploy_agent.sh"])
@@ -36,6 +37,7 @@ flowchart LR
   agent -->|resolve champion, fetch + golden check| mlflow
   agent -->|.env, recreate api, smoke, rollback| api
   prom -->|GET /metrics| opsx
+  prom -->|firing and resolved alerts| inbox
 ```
 
 ## `/predict` sequence

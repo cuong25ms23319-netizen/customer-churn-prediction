@@ -42,6 +42,7 @@ make train VERSION=v1 MODEL=xgb       # optional: the XGBoost bundle used for ro
 | http://localhost:8000/docs | API (Swagger) |
 | http://localhost:5001 | MLflow (host port 5001; 5000 is AirPlay on macOS) |
 | http://localhost:9090/alerts | Prometheus alerts |
+| http://localhost:9094 | Alert inbox: a message when an alert fires and when it is resolved, with what to do |
 | http://localhost:3000 | Grafana, dashboard "Churn API" (admin / `GF_SECURITY_ADMIN_PASSWORD`) |
 
 Offline development (no Docker):

@@ -2,6 +2,12 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+# Alerts go to the alert inbox (src/churn/notifier.py), which speaks the Alertmanager API.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["notifier:9094"]
+
 rule_files:
   - /etc/prometheus/alerts.yml
 
