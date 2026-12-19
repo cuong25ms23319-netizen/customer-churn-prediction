@@ -122,7 +122,7 @@ Interactive system diagram (open in a browser; click a component or a flow):
 ├── reports/                experiment tables, metrics, fairness, load test, figures
 ├── notebooks/              churn_story.ipynb, the data story
 ├── docs/
-│   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION_PROPOSAL.md, ALERT_RUNBOOK.md
+│   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION.md, SOLUTION_PROPOSAL.md, ALERT_RUNBOOK.md
 │   ├── evidence/           Grafana screenshots used in this README
 │   └── presentation/       slides, speaker transcript, MLflow flow diagrams, Q&A
 ├── .github/workflows/      ci.yml (lint, tests, image smoke), release.yml (publish image),

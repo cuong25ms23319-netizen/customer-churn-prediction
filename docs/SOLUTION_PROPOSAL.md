@@ -2,6 +2,8 @@
 
 Nov 29, 2026 · @cuong
 
+> Đây là bản đề xuất ban đầu, giữ lại để đối chiếu. Giải pháp cuối cùng: [SOLUTION.md](SOLUTION.md).
+
 DDM501 – AI in Production · Topic 3 · 4 tuần · 3–4 thành viên · Trạng thái: bản đề xuất ban đầu (đã triển khai, kết quả thực tế xem README.md). Từ 2026-12-19 model production là E07, mạng MLP-PLR học từ TabICL; XGBoost là baseline và bản rollback
 
 ## Tóm tắt
