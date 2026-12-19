@@ -1,4 +1,4 @@
-"""Experiments E00-E04, champion selection, gate and bundle export.
+"""Experiments E00-E04 and E07 (distilled MLP-PLR), champion selection, gate and bundle export.
 
 Exit codes of main: 0 ok, 2 validation failed, 3 gate failed, 4 version exists.
 """
@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import sys
 from dataclasses import dataclass, field
@@ -24,11 +25,13 @@ from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
 from churn import evaluate as ev
-from churn.config import git_sha, lib_versions, load_config, load_schema
+from churn.config import REPO_ROOT, git_sha, lib_versions, load_config, load_schema
 from churn.features import (
     CATEGORICAL,
+    ENGINEERED,
     FEATURE_VERSION,
     MODEL_COLUMNS,
+    NUMERIC_RAW,
     RAW_COLUMNS,
     build_preprocessor,
     feature_groups,
@@ -43,23 +46,31 @@ EXPERIMENTS = {
     "E02": "xgb",
     "E03": "mlp",
     "E04": "mlp",
+    "E07": "mlp",  # MLP-PLR ensemble distilled from TabICL (bundle arch kind "plr_ensemble")
 }
+KD_EXP = "E07"
 EXP_IDS_BY_MODEL = {
     "auto": ["E00", "E01", "E02", "E03", "E04"],
     "lr": ["E00", "E01"],
     "xgb": ["E00", "E02"],
     "mlp": ["E00", "E03", "E04"],
+    "kd": ["E00", "E07"],
 }
 CANDIDATES_BY_MODEL = {
-    "auto": ["E01", "E02", "E03", "E04"],
+    "auto": ["E01", "E02", "E03", "E04", "E07"],
     "lr": ["E01"],
     "xgb": ["E02"],
     "mlp": ["E03", "E04"],
+    "kd": ["E07"],
 }
 
 
 class VersionExistsError(Exception):
     pass
+
+
+class TeacherError(ValueError):
+    """E07 was asked for but the teacher's soft labels are missing or do not match the data."""
 
 
 @dataclass
@@ -77,6 +88,8 @@ class ExperimentResult:
     history: dict = field(default_factory=dict)  # seed -> per-epoch curves (MLP only)
     export_seed: int = 42
     seed_eval: dict = field(default_factory=dict)  # seed -> {ap, calibration, threshold}
+    arch: dict | None = None  # what build_mlp needs to rebuild the network (neural models)
+    extra: dict = field(default_factory=dict)  # E07: teacher and coverage
 
     @property
     def model(self):
@@ -134,7 +147,57 @@ def train_xgb(X, y, X_val, y_val, cfg: dict) -> XGBClassifier:
     return refit
 
 
+class PeriodicEmbedding(torch.nn.Module):
+    """Periodic -> linear -> ReLU embedding of each numeric column (Gorishniy et al., 2022)."""
+
+    def __init__(self, n: int, k: int, d: int, sigma: float):
+        super().__init__()
+        self.c = torch.nn.Parameter(torch.randn(n, k) * sigma)
+        self.lin = torch.nn.Parameter(torch.randn(n, 2 * k, d) / math.sqrt(2 * k))
+        self.b = torch.nn.Parameter(torch.zeros(n, d))
+
+    def forward(self, x):  # (B, n) -> (B, n, d)
+        v = 2 * math.pi * self.c[None] * x[..., None]
+        v = torch.cat([torch.sin(v), torch.cos(v)], -1)
+        return torch.relu(torch.einsum("bnk,nkd->bnd", v, self.lin) + self.b)
+
+
+class PLRNet(torch.nn.Module):
+    """MLP whose first `n_num` inputs (the scaled numeric columns) get periodic embeddings."""
+
+    def __init__(self, input_dim: int, arch: dict):
+        super().__init__()
+        self.n_num = arch["n_num"]
+        self.emb = PeriodicEmbedding(self.n_num, arch["k"], arch["d"], arch["sigma"])
+        layers: list[torch.nn.Module] = []
+        prev = self.n_num * arch["d"] + input_dim - self.n_num
+        for width in arch["hidden"]:
+            layers += [torch.nn.Linear(prev, width), torch.nn.ReLU()]
+            layers.append(torch.nn.Dropout(arch["dropout"]))
+            prev = width
+        layers.append(torch.nn.Linear(prev, 1))
+        self.net = torch.nn.Sequential(*layers)
+
+    def forward(self, x):  # (B, input_dim) -> (B, 1) logit
+        num = self.emb(x[:, : self.n_num]).flatten(1)
+        return self.net(torch.cat([num, x[:, self.n_num :]], 1))
+
+
+class PLREnsemble(torch.nn.Module):
+    """Mean logit of independently trained PLRNets (one per seed)."""
+
+    def __init__(self, input_dim: int, arch: dict):
+        super().__init__()
+        self.input_dim = input_dim
+        self.members = torch.nn.ModuleList(PLRNet(input_dim, arch) for _ in range(arch["members"]))
+
+    def forward(self, x):
+        return torch.stack([m(x) for m in self.members]).mean(0)
+
+
 def build_mlp(input_dim: int, arch: dict) -> torch.nn.Module:
+    if arch.get("kind") == "plr_ensemble":
+        return PLREnsemble(input_dim, arch)
     layers: list[torch.nn.Module] = []
     prev = input_dim
     for width in arch["hidden"]:
@@ -189,6 +252,120 @@ def train_mlp(
     model.load_state_dict(best_state)
     model.eval()
     return model, history
+
+
+def kd_arch(cfg: dict) -> dict:
+    k = cfg["kd"]
+    return {
+        "kind": "plr_ensemble",
+        "n_num": len(NUMERIC_RAW) + len(ENGINEERED),
+        "k": k["k"],
+        "d": k["d"],
+        "sigma": k["sigma"],
+        "hidden": list(k["hidden"]),
+        "dropout": k["dropout"],
+        "members": len(k["seeds"]),
+    }
+
+
+def load_teacher(cfg: dict) -> dict | None:
+    """The teacher file named in cfg["kd"]["teacher_path"], or None when there is none."""
+    kd = cfg.get("kd")
+    if not kd:
+        return None
+    path = Path(kd["teacher_path"])
+    if not path.is_absolute():
+        path = REPO_ROOT / path
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text())
+
+
+def kd_targets(train_df, cfg: dict) -> tuple[np.ndarray, dict]:
+    """Soft labels for E07: sigmoid(teacher logit); rows the teacher never scored keep 0/1.
+
+    Raises TeacherError when fewer than cfg["kd"]["min_coverage"] of the rows have a teacher
+    score (for example after a retrain merged many new customers): rerun
+    scripts/distill_teacher.py.
+    """
+    teacher = load_teacher(cfg)
+    if teacher is None:
+        raise TeacherError("no teacher file: run scripts/distill_teacher.py (see its docstring)")
+    logit_by_id = teacher["logit"]
+    ids = train_df["customerID"].astype(str)
+    t = ids.map(logit_by_id).to_numpy(dtype=float)
+    known = ~np.isnan(t)
+    coverage = float(known.mean())
+    if coverage < cfg["kd"]["min_coverage"]:
+        raise TeacherError(
+            f"teacher scores cover {coverage:.1%} of the training rows "
+            f"(< {cfg['kd']['min_coverage']:.0%}): rerun scripts/distill_teacher.py"
+        )
+    y = train_df["y"].to_numpy().astype(np.float32)
+    soft = np.where(known, ev.sigmoid(np.nan_to_num(t)), y).astype(np.float32)
+    info = {"teacher": teacher["teacher"], "license": teacher.get("license"), "coverage": coverage}
+    return soft, info
+
+
+def kd_available(train_df, cfg: dict) -> bool:
+    try:
+        kd_targets(train_df, cfg)
+    except TeacherError:
+        return False
+    return True
+
+
+def train_plr(X, soft, X_val, y_val, cfg: dict, seed: int) -> tuple[torch.nn.Module, dict]:
+    """One MLP-PLR student: BCE against the teacher's probabilities, early stop on val AP."""
+    k = cfg["kd"]
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
+    torch.manual_seed(seed)
+    model = PLRNet(X.shape[1], kd_arch(cfg))
+    opt = torch.optim.AdamW(model.parameters(), lr=k["lr"], weight_decay=k["weight_decay"])
+    Xt = torch.from_numpy(np.asarray(X, dtype=np.float32))
+    tt = torch.from_numpy(np.asarray(soft, dtype=np.float32))
+    gen = torch.Generator().manual_seed(seed)
+    history = {"train_loss": [], "val_ap": [], "best_epoch": 0}
+    best_ap, best_state, bad = -1.0, None, 0
+    for epoch in range(k["max_epochs"]):
+        model.train()
+        perm = torch.randperm(len(Xt), generator=gen)
+        total = 0.0
+        for i in range(0, len(Xt), k["batch_size"]):
+            b = perm[i : i + k["batch_size"]]
+            loss = torch.nn.functional.binary_cross_entropy_with_logits(
+                model(Xt[b]).squeeze(-1), tt[b]
+            )
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            total += loss.item() * len(b)
+        ap = float(average_precision_score(y_val, predict_logit(model, X_val)))
+        history["train_loss"].append(total / len(Xt))
+        history["val_ap"].append(ap)
+        if ap > best_ap + 1e-4:
+            best_ap, bad = ap, 0
+            best_state = {n: v.detach().clone() for n, v in model.state_dict().items()}
+            history["best_epoch"] = epoch
+        else:
+            bad += 1
+            if bad >= k["patience"]:
+                break
+    model.load_state_dict(best_state)
+    model.eval()
+    return model, history
+
+
+def train_kd(X, soft, X_val, y_val, cfg: dict) -> tuple[torch.nn.Module, dict]:
+    """E07: one student per seed, served as the mean of their logits."""
+    ensemble = PLREnsemble(X.shape[1], kd_arch(cfg))
+    history = {}
+    for slot, seed in zip(ensemble.members, cfg["kd"]["seeds"], strict=True):
+        member, history[seed] = train_plr(X, soft, X_val, y_val, cfg, seed)
+        slot.load_state_dict(member.state_dict())
+    ensemble.eval()
+    return ensemble, history
 
 
 def predict_logit(model, X: np.ndarray) -> np.ndarray:
@@ -251,7 +428,14 @@ def run_experiments(
         model_type = EXPERIMENTS[exp_id]
         history: dict = {}
         export_seed = seed
-        if model_type == "dummy":
+        arch, extra = None, {}
+        if exp_id == KD_EXP:
+            soft, extra = kd_targets(train_df, cfg)
+            ensemble, member_history = train_kd(X, soft, X_val, y_val, cfg)
+            models = {seed: ensemble}
+            arch = kd_arch(cfg)
+            extra |= {"best_epochs": [h["best_epoch"] for h in member_history.values()]}
+        elif model_type == "dummy":
             models = {seed: train_dummy(X, y)}
         elif model_type == "lr":
             models = {seed: train_lr(X, y, cfg)}
@@ -259,6 +443,7 @@ def run_experiments(
             models = {seed: train_xgb(X, y, X_val, y_val, cfg)}
         else:
             export_seed = cfg["mlp"]["export_seed"]
+            arch = {"hidden": list(cfg["mlp"]["hidden"]), "dropout": cfg["mlp"]["dropout"]}
             models = {}
             pw = pos_weight if exp_id == "E04" else None
             for s in cfg["mlp"]["seeds"]:
@@ -295,16 +480,30 @@ def run_experiments(
             history=history,
             export_seed=export_seed,
             seed_eval=seed_eval,
+            arch=arch,
+            extra=extra,
         )
         log.info("%s %s val AP %.4f", exp_id, model_type, results[exp_id].val_ap)
     return pre, results
 
 
-def select_champion(results: dict, model: str = "auto", tie_margin: float = 0.01) -> str:
+def select_champion(
+    results: dict, model: str = "auto", tie_margin: float = 0.01, production: str | None = None
+) -> str:
+    """Pick the experiment to export.
+
+    `production` (configs: selection.production) names the experiment chosen by the 10-fold CV
+    study (reports/distillation.md); with model="auto" it is exported whenever it was trained,
+    and the others are baselines. Without it the rule is: best validation AP, simplest model
+    within `tie_margin` wins. One 1,056-row validation split cannot rank models 0.01 AP apart,
+    which is why the CV study decides and not this rule.
+    """
     candidates = [e for e in CANDIDATES_BY_MODEL[model] if e in results]
     if not candidates:
         raise ValueError(f"no candidate experiments for model={model}")
-    if model in ("lr", "xgb"):
+    if model == "auto" and production in candidates:
+        return production
+    if model in ("lr", "xgb", "kd"):
         return candidates[0]
     best = max(results[e].val_ap for e in candidates)
     # Experiment ids are already ordered simplest first: LR < XGB < MLP, E03 before E04.
@@ -387,11 +586,7 @@ def _write_candidates(out_dir: Path, results: dict, cfg: dict) -> None:
             p = ev.apply_platt(res.val_logits[seed], calibration["a"], calibration["b"])
             t = threshold["threshold"] if threshold else None
             save_model(cdir, res.models[seed], res.model_type)
-            arch = (
-                {"hidden": cfg["mlp"]["hidden"], "dropout": cfg["mlp"]["dropout"]}
-                if res.model_type == "mlp"
-                else None
-            )
+            arch = res.arch
             (cdir / "candidate.json").write_text(
                 json.dumps(
                     {
@@ -427,8 +622,16 @@ def train_and_package(
     out_dir = Path(models_root) / version
     if out_dir.exists() and not force:
         raise VersionExistsError(f"{out_dir} exists; pass --force to overwrite")
-    pre, results = run_experiments(train_df, val_df, cfg, schema, EXP_IDS_BY_MODEL[model])
-    champ_id = select_champion(results, model, cfg["selection"]["tie_margin"])
+    exp_ids = list(EXP_IDS_BY_MODEL[model])
+    if model == "auto":
+        if kd_available(train_df, cfg):
+            exp_ids.append(KD_EXP)
+        elif cfg.get("kd"):
+            log.warning("E07 skipped: teacher scores missing or stale (scripts/distill_teacher.py)")
+    pre, results = run_experiments(train_df, val_df, cfg, schema, exp_ids)
+    champ_id = select_champion(
+        results, model, cfg["selection"]["tie_margin"], cfg["selection"].get("production")
+    )
     champ = results[champ_id]
     ev.check_gate(champ.metrics_val, cfg)
 
@@ -440,11 +643,7 @@ def train_and_package(
     n_bg = min(cfg["background"]["n"], len(X_train))
     background = X_train[rng.choice(len(X_train), n_bg, replace=False)]
     feature_names = [str(n) for n in pre.get_feature_names_out()]
-    arch = (
-        {"hidden": list(cfg["mlp"]["hidden"]), "dropout": cfg["mlp"]["dropout"]}
-        if champ.model_type == "mlp"
-        else None
-    )
+    arch = champ.arch
     metrics_keys = ["ap", "roc_auc", "brier_in_sample", "precision", "recall", "f1"]
     metrics_keys += ["recall_at_10", "lift_at_10"]
     p75 = float(np.quantile(train_df["MonthlyCharges"], 0.75))
@@ -478,6 +677,8 @@ def train_and_package(
         "seed": cfg["seed"],
         "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    if champ.extra:
+        metadata["distillation"] = champ.extra
     golden_inputs = _golden(val_df)
     tmp_bundle = Bundle(pre, champ.model, champ.model_type, metadata, background, version)
     scores = predict_proba(tmp_bundle, pd.DataFrame(golden_inputs))
@@ -667,10 +868,9 @@ def _log_mlflow(out: TrainOutput, cfg: dict, model: str) -> str | None:
                     common | {"experiment_id": res.exp_id, "model_type": res.model_type}
                 )
                 mlflow.log_param("seed", seed)
-                if res.model_type in ("lr", "xgb", "mlp"):
-                    mlflow.log_params(
-                        {f"{res.model_type}.{k}": v for k, v in cfg[res.model_type].items()}
-                    )
+                section = "kd" if res.exp_id == KD_EXP else res.model_type
+                if section in cfg:
+                    mlflow.log_params({f"{section}.{k}": v for k, v in cfg[section].items()})
                 mlflow.log_metric("val_ap", res.seed_eval[seed]["ap"])
                 if seed == res.export_seed:
                     mlflow.log_metrics(
@@ -723,7 +923,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Train churn models and export a bundle")
     parser.add_argument("--config", required=True)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--model", default="auto", choices=["auto", "lr", "xgb", "mlp"])
+    parser.add_argument("--model", default="auto", choices=["auto", "lr", "xgb", "mlp", "kd"])
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--no-mlflow", action="store_true")
     parser.add_argument("--reports-dir", default="reports")
@@ -767,6 +967,9 @@ def main(argv: list[str] | None = None) -> int:
     except VersionExistsError as exc:
         print(exc, file=sys.stderr)
         return 4
+    except TeacherError as exc:
+        print(exc, file=sys.stderr)
+        return 2
 
     if args.model == "auto":  # before MLflow logging, so the reports go into the run
         write_reports(out, train_df, val_df, cfg, schema, Path(args.reports_dir))

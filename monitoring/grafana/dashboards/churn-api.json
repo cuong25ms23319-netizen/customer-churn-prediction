@@ -63,12 +63,6 @@
   },
   "links": [
     {
-      "title": "Executive dashboard",
-      "type": "link",
-      "url": "/d/churn-executive",
-      "icon": "dashboard"
-    },
-    {
       "title": "Prometheus alerts",
       "type": "link",
       "url": "http://localhost:9090/alerts",
@@ -1147,7 +1141,7 @@
     {
       "id": 17,
       "type": "row",
-      "title": "Service performance",
+      "title": "Business impact \u00b7 customers scored in the selected period",
       "collapsed": false,
       "datasource": {
         "type": "prometheus",
@@ -1164,6 +1158,627 @@
     },
     {
       "id": 18,
+      "type": "stat",
+      "title": "Customers scored",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_predictions_total{}[$__range]) - min_over_time(churn_predictions_total{}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#12239E"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "High-risk customers",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_predictions_total{risk_level=\"high\"}[$__range]) - min_over_time(churn_predictions_total{risk_level=\"high\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#D64554"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Monthly revenue at risk",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_scored_monthly_charges_total{risk_level=\"high\"}[$__range]) - min_over_time(churn_scored_monthly_charges_total{risk_level=\"high\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#D64554"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Customers to call",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_predictions_total{risk_level=~\"high|medium\"}[$__range]) - min_over_time(churn_predictions_total{risk_level=~\"high|medium\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#12239E"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Campaign cost",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_campaign_cost_dollars_total{}[$__range]) - min_over_time(churn_campaign_cost_dollars_total{}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#E66C37"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Expected profit",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 27,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(churn_campaign_expected_saved_dollars_total{}[$__range]) - min_over_time(churn_campaign_expected_saved_dollars_total{}[$__range])) - sum(max_over_time(churn_campaign_cost_dollars_total{}[$__range]) - min_over_time(churn_campaign_cost_dollars_total{}[$__range]))",
+          "refId": "A",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#D64554"
+              },
+              {
+                "value": 0,
+                "color": "#1AAB40"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "text": {
+          "valueSize": 34,
+          "titleSize": 12
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "bargauge",
+      "title": "High-risk customers by contract",
+      "description": "Number of high-risk customers per contract type.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(sum by (contract) (max_over_time(churn_segment_predictions_total{risk_level=\"high\"}[$__range]) - min_over_time(churn_segment_predictions_total{risk_level=\"high\"}[$__range])))",
+          "refId": "A",
+          "legendFormat": "{{contract}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#D64554"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Month-to-month"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#D64554"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "One year"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E66C37"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Two year"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#118DFF"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "sizing": "auto",
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "bargauge",
+      "title": "Recommended actions (high and medium risk)",
+      "description": "How many customers each suggested action applies to.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(sum by (action) (max_over_time(churn_suggested_actions_total{risk_level=~\"high|medium\"}[$__range]) - min_over_time(churn_suggested_actions_total{risk_level=~\"high|medium\"}[$__range])))",
+          "refId": "A",
+          "legendFormat": "{{action}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#12239E"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "sizing": "auto",
+        "text": {
+          "valueSize": 16,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "text",
+      "title": "How this is calculated",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-family:'Segoe UI',Inter,Arial,sans-serif;font-size:13px;line-height:1.55\">\nFigures cover customers scored in the selected period (run <code>scripts/score_portfolio.py</code>). If the care team calls every medium and high-risk customer: each call costs $10 plus an offer worth 1 month of the bill; 30% of customers who would have left are kept; a kept customer is worth 12 months of revenue. <b>Expected</b> values use each customer's churn probability. The assumptions are examples (<code>src/churn/campaign.py</code>); measured profit on validation data is in <code>reports/profit_curve.md</code>. Revenue at risk is the monthly bill of high-risk customers: exposure, not a forecast of lost revenue.\n</div>"
+      }
+    },
+    {
+      "id": 27,
+      "type": "row",
+      "title": "Service performance",
+      "collapsed": false,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "targets": [],
+      "panels": []
+    },
+    {
+      "id": 28,
       "type": "timeseries",
       "title": "Requests/s by route",
       "description": "Request rate per route template.",
@@ -1173,7 +1788,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 42,
         "w": 8,
         "h": 8
       },
@@ -1306,7 +1921,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 29,
       "type": "timeseries",
       "title": "Latency /predict (p50 \u00b7 p95 \u00b7 p99)",
       "description": "Latency percentiles of /predict. Dashed line = 100 ms SLO.",
@@ -1316,7 +1931,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 27,
+        "y": 42,
         "w": 8,
         "h": 8
       },
@@ -1451,7 +2066,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 30,
       "type": "timeseries",
       "title": "Error rate %",
       "description": "5xx share of scored requests. Dashed line = 1 % alert threshold.",
@@ -1461,7 +2076,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 27,
+        "y": 42,
         "w": 8,
         "h": 8
       },
@@ -1533,7 +2148,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 31,
       "type": "timeseries",
       "title": "Responses by status code",
       "description": "Responses per interval, stacked by HTTP status.",
@@ -1543,7 +2158,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 50,
         "w": 12,
         "h": 7
       },
@@ -1677,7 +2292,7 @@
       "interval": "1m"
     },
     {
-      "id": 22,
+      "id": 32,
       "type": "bargauge",
       "title": "Requests by route (selected range)",
       "description": "Total requests per route in the selected range.",
@@ -1687,7 +2302,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 50,
         "w": 12,
         "h": 7
       },
@@ -1813,7 +2428,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 33,
       "type": "row",
       "title": "Model & platform",
       "collapsed": false,
@@ -1823,7 +2438,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 57,
         "w": 24,
         "h": 1
       },
@@ -1831,7 +2446,7 @@
       "panels": []
     },
     {
-      "id": 24,
+      "id": 34,
       "type": "state-timeline",
       "title": "Model in service over time",
       "description": "Which model bundle served traffic when. Promotions and rollbacks show as changes.",
@@ -1841,7 +2456,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 58,
         "w": 12,
         "h": 7
       },
@@ -1922,7 +2537,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 35,
       "type": "table",
       "title": "Firing alerts",
       "description": "Alerts Prometheus is firing now (ApiDown, HighErrorRate).",
@@ -1932,7 +2547,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 43,
+        "y": 58,
         "w": 12,
         "h": 7
       },
@@ -2010,7 +2625,7 @@
       ]
     },
     {
-      "id": 26,
+      "id": 36,
       "type": "timeseries",
       "title": "API memory (RSS)",
       "description": "Resident memory of the API process.",
@@ -2020,7 +2635,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 65,
         "w": 8,
         "h": 7
       },
@@ -2078,7 +2693,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 37,
       "type": "timeseries",
       "title": "API CPU usage",
       "description": "CPU of the API process (100 % = one core).",
@@ -2088,7 +2703,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 50,
+        "y": 65,
         "w": 8,
         "h": 7
       },
@@ -2147,7 +2762,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 38,
       "type": "stat",
       "title": "API uptime",
       "description": "",
@@ -2157,7 +2772,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 50,
+        "y": 65,
         "w": 8,
         "h": 7
       },
@@ -2215,7 +2830,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 39,
       "type": "row",
       "title": "Drift & automation",
       "collapsed": false,
@@ -2225,7 +2840,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 72,
         "w": 24,
         "h": 1
       },
@@ -2233,7 +2848,7 @@
       "panels": []
     },
     {
-      "id": 30,
+      "id": 40,
       "type": "bargauge",
       "title": "Most drifted fields (PSI, last 15 min)",
       "description": "The 8 request fields that moved most vs the training data of the served bundle (Population Stability Index). Below 0.1 stable, 0.1-0.2 watch, above 0.2 drift (FeatureDrift alert).",
@@ -2243,7 +2858,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 73,
         "w": 12,
         "h": 10
       },
@@ -2307,7 +2922,7 @@
       }
     },
     {
-      "id": 31,
+      "id": 41,
       "type": "stat",
       "title": "Score drift (PSI)",
       "description": "",
@@ -2317,7 +2932,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 73,
         "w": 4,
         "h": 5
       },
@@ -2384,7 +2999,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 42,
       "type": "stat",
       "title": "Requests in drift window",
       "description": "",
@@ -2394,7 +3009,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 63,
+        "y": 78,
         "w": 4,
         "h": 5
       },
@@ -2454,7 +3069,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 43,
       "type": "stat",
       "title": "Last retrain",
       "description": "",
@@ -2464,7 +3079,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 58,
+        "y": 73,
         "w": 4,
         "h": 5
       },
@@ -2544,7 +3159,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 44,
       "type": "stat",
       "title": "Last retrain at",
       "description": "",
@@ -2554,7 +3169,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 63,
+        "y": 78,
         "w": 4,
         "h": 5
       },
@@ -2612,7 +3227,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 45,
       "type": "stat",
       "title": "Last auto-deploy",
       "description": "",
@@ -2622,7 +3237,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 58,
+        "y": 73,
         "w": 4,
         "h": 5
       },
@@ -2702,7 +3317,7 @@
       }
     },
     {
-      "id": 36,
+      "id": 46,
       "type": "stat",
       "title": "Last deploy check at",
       "description": "",
@@ -2712,7 +3327,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 63,
+        "y": 78,
         "w": 4,
         "h": 5
       },

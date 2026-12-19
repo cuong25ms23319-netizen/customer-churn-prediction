@@ -1,0 +1,88 @@
+{
+ "rep": 0,
+ "fold": 1,
+ "grid": [
+  {
+   "learning_rate": 1e-05,
+   "weight_decay": 0.01,
+   "epochs": 10,
+   "ap_es": 0.649731796043501,
+   "sec": 48.531545877456665
+  },
+  {
+   "learning_rate": 1e-05,
+   "weight_decay": 0.01,
+   "epochs": 30,
+   "ap_es": 0.6496997317952726,
+   "sec": 97.28582382202148
+  },
+  {
+   "learning_rate": 1e-05,
+   "weight_decay": 0.1,
+   "epochs": 10,
+   "ap_es": 0.650517159520127,
+   "sec": 52.22060585021973
+  },
+  {
+   "learning_rate": 1e-05,
+   "weight_decay": 0.1,
+   "epochs": 30,
+   "ap_es": 0.6502482648131382,
+   "sec": 87.15058588981628
+  },
+  {
+   "learning_rate": 3e-05,
+   "weight_decay": 0.01,
+   "epochs": 10,
+   "ap_es": 0.6499058154026613,
+   "sec": 34.112290143966675
+  },
+  {
+   "learning_rate": 3e-05,
+   "weight_decay": 0.01,
+   "epochs": 30,
+   "ap_es": 0.6503224973301888,
+   "sec": 37.28632378578186
+  },
+  {
+   "learning_rate": 3e-05,
+   "weight_decay": 0.1,
+   "epochs": 10,
+   "ap_es": 0.6500729984504524,
+   "sec": 33.43486404418945
+  },
+  {
+   "learning_rate": 3e-05,
+   "weight_decay": 0.1,
+   "epochs": 30,
+   "ap_es": 0.6505770852138854,
+   "sec": 37.12592172622681
+  }
+ ],
+ "args": {
+  "stage": "teacher",
+  "folds": "0:0,0:1,0:2,0:3,0:4",
+  "inner_folds": 3,
+  "lr": "1e-5,3e-5",
+  "weight_decay": "0.01,0.1",
+  "epochs": "10,30",
+  "patience": 5,
+  "time_limit": 300,
+  "device": "mps",
+  "threads": 4
+ },
+ "fit_sec_pre": 0.2998661994934082,
+ "ms_row_pre": 2.698858496042781,
+ "rss_gb_after_pretrained": 1.055719424,
+ "fit_sec_ft": 32.61963391304016,
+ "ms_row_ft": 2.3180960613402046,
+ "rss_gb_after_finetune": 1.063190528,
+ "best": {
+  "learning_rate": 3e-05,
+  "weight_decay": 0.1,
+  "epochs": 30
+ },
+ "oof_sec_pre": 0.7934942245483398,
+ "oof_sec_ft": 84.06751918792725,
+ "rss_gb_peak": 1.11239168
+}

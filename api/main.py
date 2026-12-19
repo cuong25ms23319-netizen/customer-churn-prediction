@@ -57,8 +57,8 @@ def _json_safe(value):
 def _suggest(explainer, bundle: Bundle, row: dict, level: str, X) -> list[tuple[str, str | None]]:
     """[(action, reason), ...]: from the customer's top SHAP reasons, else the fixed rules.
 
-    The first pair is the main suggestion. The MLP explainer is too slow for every request, so
-    MLP bundles always use the rules (reason None).
+    The first pair is the main suggestion. The MLP explainer takes about 0.1 s per customer,
+    which would break the 100 ms p95 target, so MLP bundles always use the rules (reason None).
     """
     from_rules = [(suggest_action(row, level, bundle.metadata["rule_params"]), None)]
     if level == "low" or bundle.model_type == "mlp" or explainer is None:
@@ -88,6 +88,10 @@ def _load(app: FastAPI, settings: Settings) -> None:
             raise ValueError(f"MODEL_VERSION {version!r} is unset or invalid")
         bundle = load_bundle(settings.models_root / version)
         explainer = build_explainer(bundle.model_type, bundle.model, bundle.background)
+        if bundle.model_type == "mlp":
+            # The first PermutationExplainer call compiles (about 2 s); pay that at start-up so
+            # the first /explain is as fast as the rest (about 0.1 s).
+            reasons(bundle, explainer, bundle.background[:1])
     except Exception as exc:  # any failure leaves the app up and not ready
         app.state.load_error = f"{type(exc).__name__}: {exc}"
         log.error("model bundle not loaded: %s", app.state.load_error)

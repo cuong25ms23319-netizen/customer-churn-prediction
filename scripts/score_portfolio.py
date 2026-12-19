@@ -1,11 +1,9 @@
-"""Score the whole customer list through the running API (the executive dashboard's data source).
+"""Score the whole customer list through the running API (feeds the dashboard's business row).
 
 Each customer is sent to POST /predict once; the API counts the results into the business metrics
-that the "Churn - Executive" Grafana dashboard reads. customerID, gender and SeniorCitizen are never
-sent. Run it once per reporting period (e.g. daily) so the dashboard's "last 24 h" view is a
-snapshot of the portfolio.
-
-Usage: python scripts/score_portfolio.py [--csv data/raw/telco.csv] [--base-url URL] [--workers 4]
+that the "Business impact" row of the Grafana dashboard reads. customerID, gender and
+SeniorCitizen are never sent. Run it once per reporting period (e.g. daily) and set the dashboard
+range to cover the run, so the row is a snapshot of the portfolio.
 """
 
 from __future__ import annotations

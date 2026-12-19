@@ -1,4 +1,4 @@
-"""Retention campaign assumptions, shared by the profit report and the executive dashboard.
+"""Retention campaign assumptions, shared by the profit report and the Grafana dashboard.
 
 Every customer above the threshold (medium or high risk) is called and offered a discount:
 - a call costs CONTACT_COST, plus an offer worth OFFER_MONTHS of the customer's bill;

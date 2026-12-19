@@ -10,7 +10,7 @@ export GIT_SHA
 
 .PHONY: setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
-	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly survival
+	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance finetune-report survival
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -37,7 +37,8 @@ train-local: VERSION ?= dev1
 train-local:
 	$(BIN)/python -m churn.train --config configs/train.yaml --version $(VERSION) --model $(MODEL) --no-mlflow
 
-train: VERSION ?= v1
+# v5 = E07 (production). The XGBoost rollback bundle: make train VERSION=v1 MODEL=xgb
+train: VERSION ?= v5
 train:
 	docker compose up -d --wait mlflow
 	docker compose --profile train run --rm trainer python -m churn.train --config configs/train.yaml --version $(VERSION) --model $(MODEL)
@@ -72,6 +73,21 @@ shap:
 
 anomaly:
 	$(BIN)/python scripts/try_anomaly.py
+
+oneclass-cl:
+	OMP_NUM_THREADS=1 $(BIN)/python scripts/oneclass_contrastive.py
+
+# Students and report from the cached TabICL scores (the teacher step is in the script docstring)
+distill:
+	$(BIN)/python scripts/distill_benchmark.py
+
+# Class imbalance study on the CV folds (needs reports/distillation_teacher_cv.npz).
+imbalance:
+	$(BIN)/python scripts/imbalance_study.py
+
+# Optional: fine-tuned TabICL as the teacher. The slow teacher stage is in the script docstring.
+finetune-report:
+	$(BIN)/python scripts/finetune_tabicl.py report
 
 dl-research:
 	$(BIN)/python scripts/dl_benchmark.py 2

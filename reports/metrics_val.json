@@ -1,22 +1,22 @@
 {
   "split": "validation",
   "note": "Validation metrics; Brier is in-sample (Platt fitted on the same split).",
-  "version": "v1",
-  "champion": "E02",
-  "model_type": "xgb",
-  "threshold": 0.3206244180547345,
-  "threshold_high": 0.64528886696845,
+  "version": "v5",
+  "champion": "E07",
+  "model_type": "mlp",
+  "threshold": 0.36575981241857597,
+  "threshold_high": 0.6448494008321627,
   "threshold_rule": "constrained_f1",
   "threshold_interval": [
-    0.2580307114019325,
-    0.37011938567514013
+    0.2447357156526718,
+    0.36575981241857597
   ],
   "calibration": {
     "method": "platt",
-    "a": 0.9739262688023154,
-    "b": -0.9041907221552853
+    "a": 0.8879593903677797,
+    "b": 0.06388586156933256
   },
-  "git_sha": "36fce43dc1c26de7a8f847d5f7ffdc79bba36ed0",
+  "git_sha": "a4e37425574ab34e2ab707aa51ac6a93961647b5",
   "experiments": {
     "E00": {
       "experiment_id": "E00",
@@ -73,7 +73,7 @@
       "f1": 0.6398809523809524,
       "recall_at_10": 0.2714285714285714,
       "lift_at_10": 2.704043126684636,
-      "champion": true
+      "champion": false
     },
     "E03": {
       "experiment_id": "E03",
@@ -112,6 +112,25 @@
       "recall_at_10": 0.28214285714285714,
       "lift_at_10": 2.8107816711590297,
       "champion": false
+    },
+    "E07": {
+      "experiment_id": "E07",
+      "model_type": "mlp",
+      "n_seeds": 1,
+      "ap": 0.6692503420079182,
+      "ap_std": 0.0,
+      "ap_export_seed": 0.6692503420079182,
+      "roc_auc": 0.8478829160530192,
+      "brier_in_sample": 0.13406073191267415,
+      "brier_skill_in_sample": 0.3119663644045849,
+      "threshold": 0.36575981241857597,
+      "threshold_rule": "constrained_f1",
+      "precision": 0.593939393939394,
+      "recall": 0.7,
+      "f1": 0.6426229508196721,
+      "recall_at_10": 0.275,
+      "lift_at_10": 2.739622641509434,
+      "champion": true
     }
   }
 }

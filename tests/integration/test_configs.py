@@ -111,29 +111,30 @@ def test_release_rehearses_before_proposing_deploy():
     assert "workflow_call" in deploy[True]
 
 
-def test_executive_dashboard():
-    dash = json.loads((MON / "grafana/dashboards/churn-executive.json").read_text())
-    assert dash["id"] is None and dash["uid"] == "churn-executive"
-    for panel in dash["panels"]:
-        assert panel["datasource"]["uid"] == "prometheus"
-        for target in panel["targets"]:
-            assert target["datasource"]["uid"] == "prometheus"
+def test_dashboard_business_row():
+    dash = json.loads((MON / "grafana/dashboards/churn-api.json").read_text())
+    assert [p.name for p in (MON / "grafana/dashboards").glob("*.json")] == ["churn-api.json"]
     titles = {p["title"] for p in dash["panels"]}
     assert {
         "Customers scored",
         "Monthly revenue at risk",
+        "Expected profit",
         "Recommended actions (high and medium risk)",
-        "Known issues and limits",
     } <= titles
     exprs = " ".join(t["expr"] for p in dash["panels"] for t in p["targets"])
     for metric in (
         "churn_segment_predictions_total",
         "churn_scored_monthly_charges_total",
         "churn_suggested_actions_total",
-        "model_validation_metric",
+        "churn_campaign_cost_dollars_total",
     ):
         assert metric in exprs
     assert "customer" not in exprs.lower().replace("customers", "")
+    cells = [(g["x"], g["y"], g["w"], g["h"]) for g in (p["gridPos"] for p in dash["panels"])]
+    for a in range(len(cells)):  # no two panels overlap
+        for b in range(a + 1, len(cells)):
+            (x1, y1, w1, h1), (x2, y2, w2, h2) = cells[a], cells[b]
+            assert x1 + w1 <= x2 or x2 + w2 <= x1 or y1 + h1 <= y2 or y2 + h2 <= y1, (a, b)
 
 
 def test_dashboards_are_generated_from_script():

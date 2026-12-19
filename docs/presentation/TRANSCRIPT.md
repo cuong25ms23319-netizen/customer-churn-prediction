@@ -4,7 +4,7 @@ Phần **Nói** là lời đọc, cũng nằm trong Notes của từng slide. Ph
 
 Thời lượng ước tính ở tốc độ khoảng 180 tiếng mỗi phút: nói khoảng 13 phút, cộng 6 phút demo, vừa khung 19 phút. Hãy đọc thử có bấm giờ để chỉnh.
 
-Nếu thiếu giờ, nói ngắn lại ở các slide 9 (E05, E06), 13 (khách ở lại bao lâu) và 16 (luồng MLflow).
+Nếu thiếu giờ, nói ngắn lại ở các slide 10 (E05, E06), 14 (khách ở lại bao lâu) và 17 (luồng MLflow).
 
 ## Slide 1. Dự đoán khách hàng rời mạng và gợi ý giữ chân
 
@@ -89,59 +89,89 @@ Cuối cùng là tạo feature. Bộ tiền xử lý chỉ học từ tập trai
 - **Làm sao biết không bị rò rỉ dữ liệu?** Scaler và bộ điền giá trị thiếu chỉ fit trên train. Không sinh thêm mẫu. Test chỉ chạy một lần ngày 05/12/2026.
 - **Ba feature tự tạo là gì?** Tổng số dịch vụ, số dịch vụ hỗ trợ, và tỉ lệ cước hiện tại so với cước trung bình trước đây. Cộng 17 trường gốc thành 20, mã hoá ra 45 cột.
 
-## Slide 6. Mất cân bằng: trọng số, hiệu chỉnh và chọn ngưỡng
+## Slide 6. Mất cân bằng: xử lý ở thước đo, xác suất và ngưỡng
 
-*Khoảng 45 giây*
+*Khoảng 40 giây*
 
 **Nói**
 
-Số khách rời đi ít hơn hẳn số khách ở lại. Cách hay gặp là SMOTE, tức sinh thêm khách giả. Nhóm không dùng, vì nó làm lệch xác suất, mà nhóm cần xác suất thật để tính tiền.
+Số khách rời đi ít hơn hẳn số khách ở lại: 26,5% so với 73,5%. Nhóm xử lý việc này ở ba chỗ.
 
-Thay vào đó, nhóm tăng trọng số cho khách rời đi khi huấn luyện. Cách này giúp model chú ý hơn đến họ nhưng đẩy điểm lên cao, nên cần bước hiệu chỉnh Platt để kéo về đúng. Sau bước này, điểm 0,3 nghĩa là trong 100 khách như vậy có khoảng 30 người rời đi.
+Một, thước đo. Nhóm dùng Average Precision thay cho accuracy. Đoán bừa được 0,265, nên đó là mốc để so.
 
-Cuối cùng là chọn ngưỡng 0,32. Từ mức này trở lên, khách được đưa vào danh sách cần gọi.
+Hai, xác suất. Nhóm hiệu chỉnh Platt, để điểm 0,3 nghĩa là trong 100 khách như vậy có khoảng 30 người rời đi.
 
-Thước đo chính là Average Precision. Đoán bừa được 0,265, nên đó là mốc để so.
+Ba, quyết định. Nhóm chọn ngưỡng 0,37 thay cho 0,5. Từ mức này trở lên, khách được đưa vào danh sách cần gọi.
+
+Nhóm không dùng SMOTE. Slide sau là thí nghiệm cho thấy vì sao.
 
 **Nếu được hỏi**
 
 - **Sao không dùng accuracy?** Chỉ cần đoán không ai rời đi là đã đúng 73,5%, nhưng không tìm được khách nào. AP chỉ quan tâm việc xếp đúng khách sắp rời lên đầu.
-- **Ngưỡng 0,32 chọn thế nào?** Lấy F1 cao nhất trên val, với điều kiện recall ít nhất 0,70 và precision ít nhất 0,50.
+- **Ngưỡng 0,37 chọn thế nào?** Lấy F1 cao nhất trên val, với điều kiện recall ít nhất 0,70 và precision ít nhất 0,50. Đây là ngưỡng của model E07 đang chạy; XGBoost v1 dùng 0,32.
+- **Model E07 có dùng trọng số lớp không?** Không. E07 học từ nhãn mềm của model thầy bằng BCE thường. Các baseline E01, E02, E04 có dùng trọng số.
 
-## Slide 7. Bảy experiment: XGBoost có AP cao nhất trên val
+## Slide 7. Thí nghiệm lệch lớp: không cách nào xếp hạng tốt hơn
+
+*Khoảng 50 giây*
+
+**Nói**
+
+Đây là thí nghiệm riêng về lệch lớp. Cùng một mạng nơ-ron, cùng 10 lần chia dữ liệu, chỉ đổi cách xử lý lệch lớp: không làm gì, trọng số, focal loss, oversampling, undersampling và SMOTE.
+
+Kết quả thứ nhất: không cách nào giúp model xếp hạng tốt hơn. AP đều quanh 0,66 đến 0,67, chênh lệch nằm trong sai số, và SMOTE thấp nhất.
+
+Kết quả thứ hai: các cách này chỉ đẩy xác suất lên. Ở ngưỡng mặc định 0,5, recall tăng từ 53% lên 78%, nhưng precision giảm. Nếu chọn ngưỡng trên dữ liệu chưa dùng để học thì mạng không xử lý gì cũng đạt đúng mức F1 đó.
+
+Kết quả thứ ba: xác suất bị lệch. Brier xấu đi từ 0,134 lên 0,158, phải hiệu chỉnh Platt mới sửa lại được.
+
+Cuối cùng là cột bên phải. Nếu SMOTE trước khi chia dữ liệu, cùng mạng đó báo AP 0,895. Đây là lỗi rò rỉ, và là lý do nhiều bài báo trên Telco có số trên 0,9.
+
+**Nếu được hỏi**
+
+- **Vậy lệch lớp có phải vấn đề không?** Ở mức 26,5% thì không phải vấn đề cho việc học. Nó là vấn đề cho việc đo và việc quyết định, nên nhóm xử lý bằng thước đo AP, hiệu chỉnh xác suất và chọn ngưỡng.
+- **SMOTE ở đây làm thế nào?** SMOTE thường, k bằng 5, chỉ áp dụng trên phần dữ liệu để học của từng fold. Nhóm chưa thử SMOTE-NC hay CTGAN.
+- **Khi nào thì nên dùng SMOTE hay trọng số?** Khi lớp dương rất hiếm, ví dụ gian lận 1%. Ở đó model có thể không học được gì nếu không xử lý.
+- **Cách nào làm AP tăng?** Chỉ có nhãn mềm của model thầy, tức cách của E07: AP 0,672 so với 0,666, và xác suất vẫn đúng tỉ lệ thật.
+
+## Slide 8. Tám experiment: E07 là model deep learning được chọn
+
+*Khoảng 35 giây*
+
+**Nói**
+
+Nhóm chạy tám experiment và ghi lại bằng MLflow.
+
+E00 là mốc đoán bừa. E01 là logistic regression. E02 là XGBoost. E03 và E04 là mạng nơ-ron thường. Hai cột vàng, E05 và E06, là hướng phát hiện bất thường, em sẽ nói ở phần sau.
+
+Cột cuối, E07, là model đang chạy: một mạng nơ-ron học lại từ một transformer đã huấn luyện sẵn. Em sẽ giải thích cách làm ở slide deep learning.
+
+Trên tập val, E07 đạt AP 0,669 và XGBoost đạt 0,668. Hai con số gần như bằng nhau, nên nhóm không dựa vào tập val để chọn mà đo lại bằng cross-validation.
+
+**Nếu được hỏi**
+
+- **Chênh 0,001 thì chọn E07 vì lý do gì?** Vì ba lý do: môn học yêu cầu deep learning, cross-validation cho thấy E07 ngang hoặc nhỉnh hơn XGBoost, và nó vẫn đủ nhanh cho API. Một tập val 1.056 khách không đủ để phân biệt hai model sát nhau như vậy.
+- **XGBoost còn dùng không?** Còn. Đó là baseline và là bản rollback, quay về bằng một lệnh.
+
+## Slide 9. Kết quả trên tập test của XGBoost v1: đạt cả ba mục tiêu
 
 *Khoảng 30 giây*
 
 **Nói**
 
-Nhóm chạy bảy experiment, từ E00 đến E06, và ghi lại bằng MLflow.
+Đây là kết quả trên tập test, chạy đúng một lần, với XGBoost v1 là model được chọn lúc đó. Các số trong ngoặc vuông là khoảng tin cậy 95%.
 
-E00 là mốc đoán bừa. E01 là logistic regression. E02 là XGBoost. E03 và E04 là mạng nơ-ron. Hai cột vàng, E05 và E06, là hướng phát hiện bất thường, em sẽ nói ở phần sau.
+Con số dễ hình dung nhất: model bắt được 73,6% số khách sắp rời, tức gần ba trong bốn người. Và trong 10% khách điểm cao nhất, tỉ lệ rời đi cao gần gấp ba trung bình. Cả ba mục tiêu đều đạt.
 
-XGBoost cao nhất với AP 0,668. Nhưng các model có giám sát khá sát nhau, nên nhóm đặt luật từ trước: lấy AP cao nhất trên val, nếu chênh không quá 0,01 thì chọn model đơn giản hơn. Theo luật đó, XGBoost được chọn.
-
-**Nếu được hỏi**
-
-- **Chênh nhau ít vậy có ý nghĩa không?** Trên một tập val 1.056 khách thì chưa đủ chắc. Vì vậy nhóm đo lại bằng cross-validation 10 lần, kết quả ở slide nghiên cứu deep learning.
-
-## Slide 8. Kết quả trên tập test: đạt cả ba mục tiêu
-
-*Khoảng 25 giây*
-
-**Nói**
-
-Đây là kết quả trên tập test, chạy đúng một lần. Các số trong ngoặc vuông là khoảng tin cậy 95%.
-
-Con số dễ hình dung nhất: model bắt được 73,6% số khách sắp rời, tức gần ba trong bốn người. Và trong 10% khách điểm cao nhất, tỉ lệ rời đi cao gần gấp ba trung bình.
-
-Cả ba mục tiêu đều đạt. AP trên test là 0,659, sát với 0,668 trên val, cho thấy model không học vẹt.
+Model E07 được làm sau lần chấm này. Nhóm giữ nguyên tắc chỉ dùng tập test một lần, nên E07 chưa có số trên test. Bằng chứng cho E07 là tập val và cross-validation ở slide deep learning.
 
 **Nếu được hỏi**
 
-- **Precision bao nhiêu?** 0,528 trên test. Gọi hai khách thì khoảng một người thật sự sắp rời. Chấp nhận được vì gọi nhầm chỉ tốn một cuộc gọi và ưu đãi.
-- **Sao có bài báo đạt trên 0,9?** Thường do SMOTE trước khi chia tập, khiến khách giả gần giống khách test lọt vào train. Chia sạch thì ROC-AUC thường quanh 0,84–0,85; nhóm đạt 0,837.
+- **Sao không chấm E07 trên test luôn?** Vì chấm lần hai là đã dùng test để chọn model. Thêm nữa, khoảng tin cậy AP trên 1.057 khách rộng khoảng ±0,06, không đủ để xác nhận mức chênh 0,005. Nếu thầy cô yêu cầu, nhóm có thể chạy và báo cáo như một lần chấm thứ hai.
+- **Precision bao nhiêu?** 0,528 trên test với XGBoost v1. Gọi hai khách thì khoảng một người thật sự sắp rời. Chấp nhận được vì gọi nhầm chỉ tốn một cuộc gọi và ưu đãi.
+- **Sao có bài báo đạt trên 0,9?** Thường do SMOTE trước khi chia tập, khiến khách giả gần giống khách test lọt vào train. Chia sạch thì ROC-AUC thường quanh 0,84–0,85; XGBoost v1 đạt 0,837 trên test, E07 đạt 0,852 khi cross-validation.
 
-## Slide 9. E05 và E06: coi churn là bất thường không hiệu quả
+## Slide 10. E05 và E06: coi churn là bất thường không hiệu quả
 
 *Khoảng 25 giây*
 
@@ -153,28 +183,34 @@ Kết quả ROC-AUC khoảng 0,5, tức là ngang tung đồng xu.
 
 Lý do thì phần EDA đã cho thấy. Khách rời đi không hề lạ: họ là khách mới, ký theo tháng, một kiểu khách rất phổ biến. Kết quả không tốt nhưng có ích, vì nó xác nhận bài toán này nên học có giám sát.
 
-## Slide 10. Deep learning: transformer học sẵn vượt XGBoost rõ nhất
+## Slide 11. Deep learning: mạng nơ-ron học từ TabICL, ngang hoặc nhỉnh hơn XGBoost
 
-*Khoảng 50 giây*
+*Khoảng 60 giây*
 
 **Nói**
 
-Câu hỏi tự nhiên là: deep learning có hơn không? Để trả lời chắc hơn, nhóm đo lại bằng cross-validation, 10 lần chấm trên train và val, không đụng đến test.
+Đây là model nhóm đưa lên production. Ý tưởng là knowledge distillation, tức thầy dạy trò.
 
-Biểu đồ cho thấy mỗi model hơn hay kém XGBoost bao nhiêu. Số trong ngoặc là số lần thắng trên 10.
+Thầy là TabICL, một transformer đã được huấn luyện sẵn trên rất nhiều bảng dữ liệu giả lập. Nó chính xác nhưng chậm, vì mỗi lần dự đoán phải đọc lại cả tập train. Nhóm chỉ dùng nó lúc huấn luyện, để chấm điểm từng khách trong tập train.
 
-Có ba nhóm kết quả. Mạng tự huấn luyện từ đầu, kể cả FT-Transformer, chỉ ngang hoặc kém XGBoost, vì sáu nghìn khách là quá ít. Ghép model thì hơn một chút. Còn TabPFN và TabICL là transformer đã được huấn luyện sẵn trên rất nhiều bảng dữ liệu giả lập. Hai model này thắng cả 10 lần, hơn khoảng 0,016 đến 0,017 AP.
+Trò là năm mạng MLP nhỏ. Chúng học theo điểm của thầy thay vì nhãn rời hay ở, rồi lấy trung bình. API chỉ chạy năm mạng này nên vẫn nhanh.
 
-Vậy sao vẫn giữ XGBoost? Vì API cần trả lời nhanh và cần SHAP chính xác. TabPFN hợp hơn với việc chấm điểm cả danh sách mỗi đêm, và đó là bước tiếp theo nhóm đề xuất.
+Biểu đồ là kết quả 10 lần cross-validation, so với XGBoost đã tune. E07 đạt AP 0,672, bằng model thầy và cao nhất trong các model phục vụ được.
+
+Nhóm muốn nói rõ một điều: mức hơn XGBoost đã tune chỉ là 0,005 và chưa có ý nghĩa thống kê. Kết luận đúng là E07 ngang XGBoost, nhỉnh hơn một chút, chứ chưa phải là tốt hơn. Nhóm chọn E07 vì đó là model deep learning tốt nhất nhóm tìm được và nó không thua baseline nào.
 
 **Nếu được hỏi**
 
-- **Transformer tự train sao lại thua?** Attention có nhiều tham số và cần nhiều dữ liệu. FT-Transformer chỉ có khoảng 4.000 khách để học mỗi lần. TabPFN cùng họ kiến trúc nhưng đã học trước nên không cần.
-- **Mức hơn 0,017 có đáng tin không?** Khoảng 4 lần sai số chuẩn và thắng 10/10. Tuy nhiên các fold dùng chung một phần dữ liệu nên sai số thật có thể lớn hơn một chút. Chưa kiểm chứng trên test vì test đã khoá.
-- **TabPFN chậm đến mức nào?** Mỗi fold mất khoảng 123 giây trên CPU để chấm gần 1.200 khách, so với 0,07 giây của XGBoost. Độ trễ cho từng request nhóm chưa đo.
-- **Giấy phép?** Nhóm chỉ dùng trọng số TabPFN v2, cho phép dùng kèm ghi nguồn. Từ bản 2.5 chỉ cho dùng phi thương mại.
+- **AP 0,672 có phải đúng 67,2% không?** Không. AP là điểm xếp hạng: người rời đi thật càng nằm gần đầu danh sách thì AP càng cao. Xếp ngẫu nhiên được khoảng 0,265, hoàn hảo là 1.
+- **Chưa có ý nghĩa thống kê nghĩa là sao?** Khoảng tin cậy 95% của mức chênh với XGBoost đã tune là từ −0,007 đến +0,017, có chứa số 0. Nhóm dùng hiệu chỉnh Nadeau-Bengio vì các fold dùng chung dữ liệu train.
+- **Trước đây nhóm nói thắng 10/10 fold?** Đúng, nhưng đó là so với XGBoost chạy một seed, chưa tune, trong khi E07 là trung bình năm mạng. Khi so công bằng thì E07 thắng 5 đến 7 trên 10 fold. Nhóm đã sửa lại kết luận.
+- **Distillation có ích không?** Có, khoảng +0,006 AP so với cùng mạng đó học từ nhãn 0/1.
+- **Không dùng mạng nơ-ron thì có đạt được không?** Có. XGBoost học theo điểm của TabICL cũng đạt 0,672. Phần hơn đến từ điểm của model thầy.
+- **Transformer tự huấn luyện thì sao?** FT-Transformer đạt 0,653, thấp hơn XGBoost. Mỗi fold chỉ có khoảng 4.000 khách, quá ít để attention học từ đầu.
+- **Model thầy có thấy dữ liệu val hay test không?** Không. Nó chỉ chấm tập train, theo kiểu out-of-fold: mỗi khách được chấm bởi một model không thấy nhãn của khách đó.
+- **Giấy phép?** Mã nguồn TabICL dùng giấy phép BSD-3. Nhóm chưa kiểm tra riêng giấy phép của file trọng số.
 
-## Slide 11. Chọn ngưỡng theo lợi nhuận: 0,32 đã gần tối ưu
+## Slide 12. Chọn ngưỡng theo lợi nhuận: 0,37 đã gần tối ưu
 
 *Khoảng 35 giây*
 
@@ -184,13 +220,13 @@ Bây giờ chuyển từ điểm số sang tiền. Trục ngang là ngưỡng, t
 
 Nhóm giả định: mỗi cuộc gọi tốn 10 đô cộng một tháng cước làm ưu đãi; 30% khách sắp rời sẽ đổi ý; giữ được một khách thì có thêm 12 tháng cước.
 
-Với ngưỡng 0,32, lợi nhuận khoảng 26.300 đô trên 1.056 khách của tập val. Ngưỡng tốt nhất là 0,40 nhưng chỉ hơn 1%, nên nhóm giữ nguyên. Còn nếu gọi tất cả thì gần như hoà vốn. Nói cách khác, giá trị của model nằm ở chỗ biết không cần gọi ai.
+Với ngưỡng 0,37, lợi nhuận khoảng 26.600 đô trên 1.056 khách của tập val. Ngưỡng tốt nhất là 0,27 nhưng hơn chưa tới 1%, nên nhóm giữ nguyên. Còn nếu gọi tất cả thì gần như hoà vốn. Nói cách khác, giá trị của model nằm ở chỗ biết không cần gọi ai.
 
 **Nếu được hỏi**
 
-- **Nếu chỉ giữ được 20% thì sao?** Vẫn lãi nhưng ít hơn: khoảng 6.500 đô ở ngưỡng hiện tại, 9.500 đô nếu nâng ngưỡng lên 0,42. Số thật cần thay bằng chi phí của công ty.
+- **Nếu chỉ giữ được 20% thì sao?** Vẫn lãi nhưng ít hơn: khoảng 8.400 đô ở ngưỡng hiện tại, 9.900 đô nếu nâng ngưỡng lên 0,45. Số thật cần thay bằng chi phí của công ty.
 
-## Slide 12. SHAP: model dựa vào đâu và nên làm gì
+## Slide 13. SHAP: model dựa vào đâu và nên làm gì
 
 *Khoảng 40 giây*
 
@@ -200,15 +236,15 @@ Model dựa vào đâu? Trong biểu đồ này, mỗi chấm là một khách. 
 
 Hai yếu tố mạnh nhất là loại hợp đồng và số tháng đã dùng, đúng như phần EDA.
 
-Bảng bên phải là chỗ biến lý do thành hành động. Nếu lý do chính là hợp đồng ngắn thì gợi ý hợp đồng dài hơn; nếu thiếu hỗ trợ kỹ thuật thì tặng hỗ trợ.
+Bảng bên phải là chỗ biến lý do thành hành động. Nếu khách ký hợp đồng ngắn thì gợi ý hợp đồng dài hơn; nếu thiếu hỗ trợ kỹ thuật thì tặng hỗ trợ. Với model nơ-ron đang chạy, API chọn hành động theo bảng luật này; biểu đồ SHAP của từng khách hiện trên trang chăm sóc.
 
 Một lưu ý: SHAP giải thích model, không chứng minh nguyên nhân. Muốn biết hành động có hiệu quả không thì phải thử nghiệm.
 
 **Nếu được hỏi**
 
-- **SHAP tính có chậm không?** Không. TreeExplainer tính chính xác cho XGBoost, khoảng 0,15 mili giây mỗi request.
+- **SHAP tính có chậm không?** Với mạng nơ-ron thì có: khoảng 0,1 giây mỗi khách, nhiều hơn cả mục tiêu 100 mili giây của API. Vì vậy `/predict` không tính SHAP mà chọn hành động theo luật; `/explain` và trang chăm sóc vẫn trả SHAP. Với XGBoost v1, TreeExplainer chỉ mất khoảng 0,15 mili giây nên `/predict` dùng thẳng lý do SHAP. Đây là điểm E07 kém XGBoost.
 
-## Slide 13. Khách ở lại bao lâu: hợp đồng dài ở lại lâu hơn
+## Slide 14. Khách ở lại bao lâu: hợp đồng dài ở lại lâu hơn
 
 *Khoảng 30 giây*
 
@@ -224,23 +260,24 @@ Vì vậy gợi ý chính của hệ thống là mời khách chuyển sang hợ
 
 - **Có phải cứ ký dài là khách sẽ ở lại?** Chưa chắc. Khách vốn gắn bó cũng hay chọn hợp đồng dài. Cần thử A/B để tách hai điều này.
 
-## Slide 14. Công bằng: khách cao tuổi bị gắn cờ nhầm nhiều hơn
+## Slide 15. Công bằng: khách cao tuổi bị gắn cờ nhầm nhiều hơn
 
 *Khoảng 40 giây*
 
 **Nói**
 
-Nhóm kiểm tra xem model có đối xử khác nhau giữa các nhóm khách không. Giới tính thì không có chênh lệch rõ. Nhưng với khách cao tuổi thì có: những người thực ra không rời đi lại bị gắn cờ nhầm nhiều hơn 16 điểm phần trăm.
+Nhóm kiểm tra xem model có đối xử khác nhau giữa các nhóm khách không. Giới tính thì không có chênh lệch rõ. Nhưng với khách cao tuổi thì có: những người thực ra không rời đi lại bị gắn cờ nhầm nhiều hơn 18 điểm phần trăm.
 
-Model không hề dùng tuổi. Biểu đồ cho thấy chênh lệch đến từ hợp đồng, loại Internet và hỗ trợ kỹ thuật, là những thứ khác nhau giữa hai nhóm.
+Model không hề dùng tuổi. Biểu đồ cho thấy chênh lệch đến từ hợp đồng, loại Internet và cước tháng, là những thứ khác nhau giữa hai nhóm.
 
 Ở đây bị gắn cờ nhầm nghĩa là được gọi chăm sóc thêm, không bị từ chối dịch vụ. Nhóm chọn công khai con số này trong Model Card và đề nghị có người xem lại ưu đãi cho nhóm này.
 
 **Nếu được hỏi**
 
+- **Đổi sang model nơ-ron có làm tệ hơn không?** Không. XGBoost v1 có chênh lệch +0,19 trên cùng tập val, E07 là +0,18.
 - **Sao không sửa luôn?** Đặt ngưỡng riêng theo tuổi nghĩa là dùng tuổi để ra quyết định. Việc đó cần chính sách của công ty, không nên do nhóm kỹ thuật tự quyết.
 
-## Slide 15. Kiến trúc: sáu vùng, một stack Docker Compose
+## Slide 16. Kiến trúc: sáu vùng, một stack Docker Compose
 
 *Khoảng 35 giây*
 
@@ -259,7 +296,7 @@ Tất cả chạy bằng Docker Compose trên một máy. Model không nằm tro
 - **API có phụ thuộc MLflow không?** Không, lúc phục vụ API chỉ đọc gói model trên đĩa. MLflow tắt thì API vẫn chạy.
 - **Sao không dùng Kubernetes?** Một máy là đủ cho quy mô này. Compose đơn giản và ai cũng chạy lại được. Khi cần nhiều bản sao thì mới chuyển.
 
-## Slide 16. Luồng MLflow chi tiết: tracking, registry, deploy
+## Slide 17. Luồng MLflow chi tiết: tracking, registry, deploy
 
 *Khoảng 30 giây*
 
@@ -275,40 +312,42 @@ Người duyệt xem kết quả rồi chạy lệnh promote, nhãn champion chu
 
 - **Golden rows là gì?** Vài khách mẫu lưu kèm điểm đúng trong gói model. Khi nạp, API chấm lại; lệch là từ chối model đó.
 
-## Slide 17. Trang cho đội chăm sóc: gọi ai, vì sao, nói gì
+## Slide 18. Trang cho đội chăm sóc: gọi ai, vì sao, nói gì
 
 *Khoảng 35 giây*
 
 **Nói**
 
-Đây là trang đội chăm sóc dùng hằng ngày. Hàng trên cho biết có 769 khách rủi ro cao, chiếm 13,3% tổng cước tháng. Bên dưới là danh sách xếp từ rủi ro cao nhất.
+Đây là trang đội chăm sóc dùng hằng ngày. Hàng trên cho biết có 811 khách rủi ro cao, chiếm 14,2% tổng cước tháng. Bên dưới là danh sách xếp từ rủi ro cao nhất.
 
-Bấm vào một khách sẽ thấy điểm, hai hành động gợi ý và lý do.
+Bấm vào một khách sẽ thấy điểm, hành động gợi ý và biểu đồ lý do.
 
-Nhân viên còn có thể thử thay đổi. Khách này đang ở mức 87%. Chuyển sang hợp đồng một năm, điểm còn 66%. Thêm hỗ trợ kỹ thuật và thanh toán tự động thì còn 56%. Đây là điểm của model khi đổi thông tin, không phải lời hứa khách sẽ ở lại.
+Nhân viên còn có thể thử thay đổi. Khách này đang ở mức 91%. Chuyển sang hợp đồng một năm, điểm còn 84%. Thêm hỗ trợ kỹ thuật và thanh toán tự động thì còn 71%. Đây là điểm của model khi đổi thông tin, không phải lời hứa khách sẽ ở lại.
 
 **Nếu được hỏi**
 
 - **API có những endpoint nào?** /predict trả điểm, mức rủi ro và hành động. /explain trả SHAP. /customers trả danh sách. /ready cho biết version đang chạy. /metrics dành cho Prometheus.
 
-## Slide 18. Giám sát: Grafana cho lãnh đạo và cho vận hành
+## Slide 19. Giám sát: một dashboard Grafana duy nhất
 
 *Khoảng 25 giây*
 
 **Nói**
 
-Hệ thống có hai dashboard: một cho lãnh đạo, một cho kỹ thuật. Hình này là bản cho lãnh đạo.
+Hệ thống có một dashboard Grafana, gồm cả phần vận hành và một hàng số liệu kinh doanh.
 
-Về kỹ thuật, 95% request trả lời trong 83 mili giây, không có lỗi trong bài kiểm tra tải.
+Về kỹ thuật, 95% request trả lời trong 92 mili giây, không có lỗi trong bài kiểm tra tải.
 
-Về kinh doanh, có 2.593 khách từ mức trung bình trở lên nên gọi. Theo giả định chi phí lúc nãy, lợi nhuận kỳ vọng khoảng 173 nghìn đô. Đây là ước tính từ điểm của model, chưa phải kết quả thật.
+Về kinh doanh, có 2.271 khách từ mức trung bình trở lên nên gọi. Theo giả định chi phí lúc nãy, lợi nhuận kỳ vọng khoảng 173 nghìn đô. Đây là ước tính từ điểm của model, chưa phải kết quả thật.
 
 **Nếu được hỏi**
 
-- **173 nghìn đô tính thế nào?** Với 2.593 khách: chi phí gọi và ưu đãi khoảng 217 nghìn, doanh thu kỳ vọng giữ lại khoảng 390 nghìn. Công thức nằm ở src/churn/campaign.py. Danh sách có cả khách model đã học nên con số hơi lạc quan.
+- **173 nghìn đô tính thế nào?** Với 2.271 khách: chi phí gọi và ưu đãi khoảng 194 nghìn, doanh thu kỳ vọng giữ lại khoảng 367 nghìn. Công thức nằm ở src/churn/campaign.py. Danh sách có cả khách model đã học nên con số hơi lạc quan.
 - **Có những cảnh báo nào?** Sáu: ApiDown, HighErrorRate, FeatureDrift, ScoreDrift, RetrainFailed, DeployFailed.
+- **Cảnh báo kêu thì làm gì?** API sập hoặc nhiều lỗi: xem log, bật lại hoặc quay về model cũ. Drift: tìm cột bị lệch, lỗi dữ liệu thì sửa nguồn, thay đổi thật thì huấn luyện lại. Retrain lỗi: model cũ vẫn chạy, đọc lý do rồi sửa. Deploy lỗi: agent tự thử quay về bản cũ, người kiểm tra lại. Chi tiết ở docs/ALERT_RUNBOOK.md.
+- **Cảnh báo có gửi email không?** Chưa. Hiện chỉ xem trên Prometheus và Grafana. Muốn gửi ra ngoài cần thêm Alertmanager.
 
-## Slide 19. CI/CD và CT: máy làm việc lặp lại, người quyết định
+## Slide 20. CI/CD và CT: máy làm việc lặp lại, người quyết định
 
 *Khoảng 45 giây*
 
@@ -330,7 +369,7 @@ Xin lưu ý: drift chỉ cảnh báo, không tự huấn luyện lại. Và mode
 - **PSI là gì?** Số đo độ lệch giữa hai phân phối. Dưới 0,1 là ổn, trên 0,2 thì cảnh báo.
 - **Chạy lúc mấy giờ?** 02:00 UTC thứ Hai, tức 9 giờ sáng giờ Việt Nam.
 
-## Slide 20. Demo trực tiếp (6 phút)
+## Slide 21. Demo trực tiếp (6 phút)
 
 *Khoảng 20 giây giới thiệu, sau đó demo 6 phút*
 
@@ -338,32 +377,32 @@ Xin lưu ý: drift chỉ cảnh báo, không tự huấn luyện lại. Và mode
 
 Bây giờ nhóm xin demo trực tiếp, gồm năm bước.
 
-Mở trang chăm sóc và chọn khách rủi ro cao nhất. Xem lý do, rồi thử đổi hợp đồng để thấy điểm giảm từ 87 xuống 66%. Đổi model từ v1 sang v2. Quay lại v1. Cuối cùng là tắt API để xem cảnh báo.
+Mở trang chăm sóc và chọn khách rủi ro cao nhất. Xem lý do, rồi thử đổi hợp đồng để thấy điểm giảm từ 91 xuống 84%. Rollback từ model nơ-ron v5 về XGBoost v1. Quay lại v5. Cuối cùng là tắt API để xem cảnh báo.
 
 **Nếu được hỏi**
 
 - **Bước cảnh báo mất bao lâu?** Đo thật khoảng 91 giây từ lúc tắt đến lúc cảnh báo firing. Nên tắt API rồi nói tiếp trong lúc chờ.
 
-## Slide 21. Hạn chế và bước tiếp theo
+## Slide 22. Hạn chế và bước tiếp theo
 
 *Khoảng 35 giây*
 
 **Nói**
 
-Nhóm muốn nói thẳng về hạn chế. Dữ liệu chỉ là một lần chụp, nên model nhận ra khách giống người đã rời đi, chứ chưa dự báo được họ rời trong bao nhiêu ngày. Hành động gợi ý chưa được chứng minh hiệu quả. Và sau khi triển khai, hệ thống chưa có nhãn thật để đo lại độ chính xác.
+Nhóm muốn nói thẳng về hạn chế. Dữ liệu chỉ là một lần chụp, nên model nhận ra khách giống người đã rời đi, chứ chưa dự báo được họ rời trong bao nhiêu ngày. Hành động gợi ý chưa được chứng minh hiệu quả. Model nơ-ron E07 chưa được chứng minh là hơn XGBoost và chưa có số trên tập test. Và sau khi triển khai, hệ thống chưa có nhãn thật để đo lại độ chính xác.
 
-Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm rủi ro cao rồi so với nửa còn lại. Sau đó là dùng TabPFN chấm điểm hằng đêm, và thu nhãn thật để đo model sau triển khai.
+Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm rủi ro cao rồi so với nửa còn lại. Sau đó là đưa bước chấm điểm của TabICL vào job huấn luyện lại hằng tuần, và thu nhãn thật để đo model sau triển khai.
 
 **Nếu được hỏi**
 
 - **Nếu làm lại từ đầu thì đổi gì?** Dùng cross-validation ngay từ đầu thay vì một tập val, và thiết kế thử A/B song song với model.
 
-## Slide 22. Tóm lại
+## Slide 23. Tóm lại
 
 *Khoảng 25 giây*
 
 **Nói**
 
-Tóm lại có ba ý. Model đáng tin: đạt cả ba mục tiêu trên tập test chỉ chấm một lần. Có giá trị kinh doanh: biết nên gọi ai, vì sao và nói gì. Và vận hành được: có giám sát, tự kiểm tra, tự quay lại khi lỗi, nhưng con người vẫn giữ quyền quyết định.
+Tóm lại có ba ý. Model đáng tin: model deep learning E07 ngang hoặc nhỉnh hơn XGBoost khi cross-validation, và XGBoost v1 đạt cả ba mục tiêu trên tập test chỉ chấm một lần. Có giá trị kinh doanh: biết nên gọi ai, vì sao và nói gì. Và vận hành được: có giám sát, tự kiểm tra, tự quay lại khi lỗi, nhưng con người vẫn giữ quyền quyết định.
 
 Nhóm em xin cảm ơn thầy cô và các bạn. Nhóm sẵn sàng nhận câu hỏi ạ.

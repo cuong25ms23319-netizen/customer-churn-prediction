@@ -123,7 +123,8 @@ def save_bundle(
 
 def _model_input_dim(model, model_type: str) -> int | None:
     if model_type == "mlp":
-        return int(next(model.parameters()).shape[1])
+        declared = getattr(model, "input_dim", None)  # PLR ensemble: first parameter is not W
+        return int(declared or next(model.parameters()).shape[1])
     return int(getattr(model, "n_features_in_", 0)) or None
 
 

@@ -9,7 +9,7 @@ flowchart LR
     mlflow["mlflow :5000<br/>(host 5001)<br/>sqlite + artifacts"]
     api["api :8000<br/>FastAPI + uvicorn (1 worker)"]
     prom["prometheus :9090<br/>scrape 15s, alerts.yml"]
-    graf["grafana :3000<br/>churn-api + churn-executive"]
+    graf["grafana :3000<br/>dashboard churn-api"]
     retrainer["retrainer (profile ops)<br/>weekly, gated"]
     opsx["ops-exporter :9101<br/>ops/status/*.json"]
   end

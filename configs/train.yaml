@@ -1,7 +1,9 @@
 seed: 42
 data: {csv: data/raw/telco.csv}
 split: {path: splits/split_v1.json, id: split_v1}
-selection: {tie_margin: 0.01, order: [lr, xgb, mlp]}
+# production: the experiment exported by `--model auto`, chosen by the 10-fold CV study
+# (reports/distillation.md). Without it: best val AP, simplest model within tie_margin.
+selection: {tie_margin: 0.01, order: [lr, xgb, mlp], production: E07}
 threshold: {min_recall: 0.70, min_precision: 0.50}
 gate: {min_val_ap: 0.55}
 bootstrap: {n_boot: 1000, seed: 42}
@@ -27,3 +29,19 @@ mlp:
   patience: 10
   seeds: [42, 123, 2026]
   export_seed: 42
+# E07: MLP with periodic numeric embeddings (PLR), distilled from TabICL's out-of-fold scores
+# (scripts/distill_teacher.py). One student per seed; the bundle serves the mean of their logits.
+kd:
+  teacher_path: splits/teacher_tabicl_split_v1.json
+  min_coverage: 0.9
+  k: 16
+  d: 16
+  sigma: 0.5
+  hidden: [256, 256]
+  dropout: 0.1
+  lr: 1.0e-3
+  weight_decay: 3.0e-4
+  batch_size: 256
+  max_epochs: 200
+  patience: 16
+  seeds: [42, 123, 2026, 7, 99]

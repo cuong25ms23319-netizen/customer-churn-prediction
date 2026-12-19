@@ -69,36 +69,30 @@ Times include fitting and scoring about 1,200 rows; TabPFN/TabICL ran with 2 CPU
 
 ## What this says
 
-1. **Pretrained transformers are the only single models that clearly beat XGBoost.** TabPFN v2
-   and TabICL both gain about +0.016 AP (≈4 standard errors) and win all 10 folds, with no tuning.
-   This matches TabArena, where foundation models lead on small datasets.
-2. **Transformers trained from scratch do not.** FT-Transformer is last and ≈750× slower than
-   XGBoost: 6k rows are too few for attention to learn from scratch. The same architecture works
-   once it is pretrained on millions of synthetic tables.
-3. **The best trained neural nets (MLP-PLR, TabM) only tie XGBoost** (+0.006 to +0.008, under
-   2 SE, 5–6 of 10 folds).
-4. **Adding XGBoost to TabPFN makes it worse** (0.669 vs 0.673): the foundation model already
-   captures what the trees know.
-5. **The ceiling is low for everyone**: 0.65–0.67 AP. A +0.017 AP gain is real but small, about
-   +2.5% relative.
+1. **Pretrained transformers have the highest AP.** TabPFN v2 and TabICL score about +0.016 AP
+   above the single-seed XGBoost and are ahead on all 10 folds, with no tuning. The fold-paired
+   SE in the table ignores that folds share training rows; with the Nadeau-Bengio correction
+   the 95% interval for TabICL is about [-0.003, +0.034], so the gain is likely but not
+   established. Against a tuned or seed-averaged XGBoost it shrinks to about +0.005
+   (`reports/distillation.md`).
+2. **Transformers trained from scratch do not help.** FT-Transformer is last and about 750x
+   slower than XGBoost; it has roughly 4,000 rows per fold to learn from.
+3. **The best trained neural nets (MLP-PLR, TabM) tie XGBoost** (+0.006 to +0.008, 5-6 of 10
+   folds).
+4. **Adding XGBoost to TabPFN does not help** (0.669 vs 0.673, a difference inside the noise).
+5. **The ceiling is low for everyone**: 0.65-0.67 AP.
 
-## Recommendation
+## What was done with it
 
-- **Keep XGBoost (E02) as the serving champion for now.** TabPFN v2 is better, but:
-  - Latency: every prediction runs a transformer over the ~5k training rows used as context.
-    On CPU that is seconds per batch, not the ~ms of XGBoost; `/predict` and the `/ui` what-if
-    would slow down. (Single-request latency was not measured.)
-  - Explanations: no TreeExplainer; SHAP would need a slow approximate explainer, and the
-    suggested actions depend on SHAP.
-  - Packaging: a new dependency plus a 29 MB checkpoint in the image, and a licence that requires
-    attribution.
-  - It cannot be confirmed on the locked test split without breaking the one-shot rule.
-- **Best use today: TabPFN v2 as a batch scorer.** Nightly scoring of the customer list
-  (`scripts/score_portfolio.py`) has no latency limit, so it could take the +0.017 AP while the API
-  keeps XGBoost for real-time scores and SHAP.
-- **If it is adopted**, register it as a challenger (E07) through the normal gate and CT path, keep
-  XGBoost as the rollback target, and drop the XGBoost + TabPFN blend (it does not help).
-- **Replace E03/E04 with MLP-PLR** if the trained deep learning row in the report is kept.
+This study recommended keeping XGBoost for the API and using TabPFN for batch scoring. The
+follow-up (`reports/distillation.md`) found a way to keep the foundation model's level at
+serving speed: TabICL scores the training rows out-of-fold, and an MLP with periodic embeddings
+learns those scores. That student is experiment E07 and the production model. XGBoost (E02)
+stays as the baseline and the rollback target. TabICL was preferred to TabPFN v2 as the teacher
+because its code is BSD-3-Clause and the two score the same here.
+
+Not done: single-request latency of TabPFN / TabICL was not measured, and none of the models in
+this file were scored on the locked test split.
 
 ## How to reproduce
 

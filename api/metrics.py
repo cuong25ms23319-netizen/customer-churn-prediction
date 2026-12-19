@@ -24,7 +24,7 @@ PREDICTIONS = Counter(
 )
 MODEL_INFO = Gauge("model_info", "Loaded model bundle (1 when loaded)", ["model_version"])
 
-# Business metrics for the executive dashboard. Labels are low-cardinality categories only,
+# Business metrics for the dashboard's business row. Labels are low-cardinality categories only,
 # never a customer identifier.
 SEGMENT_PREDICTIONS = Counter(
     "churn_segment_predictions",
