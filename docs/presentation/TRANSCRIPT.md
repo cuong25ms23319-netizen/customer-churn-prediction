@@ -97,7 +97,7 @@ Cuối cùng là tạo feature. Bộ tiền xử lý chỉ học từ tập trai
 
 Số khách rời đi ít hơn hẳn số khách ở lại: 26,5% so với 73,5%. Nhóm xử lý việc này ở ba chỗ.
 
-Một, thước đo. Nhóm dùng Average Precision thay cho accuracy. Đoán bừa được 0,265, nên đó là mốc để so.
+Một, thước đo. Nhóm báo ROC-AUC 0,85 để so với các bài báo, và Average Precision vì dữ liệu lệch. Với AP, đoán bừa chỉ được 0,265, nên đó là mốc để so.
 
 Hai, xác suất. Nhóm hiệu chỉnh Platt, để điểm 0,3 nghĩa là trong 100 khách như vậy có khoảng 30 người rời đi.
 
@@ -125,7 +125,7 @@ Kết quả thứ hai: các cách này chỉ đẩy xác suất lên. Ở ngư�
 
 Kết quả thứ ba: xác suất bị lệch. Brier xấu đi từ 0,134 lên 0,158, phải hiệu chỉnh Platt mới sửa lại được.
 
-Cuối cùng là cột bên phải. Nếu SMOTE trước khi chia dữ liệu, cùng mạng đó báo AP 0,895. Đây là lỗi rò rỉ, và là lý do nhiều bài báo trên Telco có số trên 0,9.
+Cuối cùng là cột bên phải. Nếu SMOTE trước khi chia dữ liệu, cùng mạng đó báo AP 0,895. Đây là lỗi rò rỉ, và là lý do nhiều bài báo trên Telco có số trên 0,9. Một bài kiểm tra công bố tháng 9 năm 2026 trên chính bộ dữ liệu này cũng tìm ra đúng lỗi đó, nên kết quả của nhóm là một tái hiện độc lập.
 
 **Nếu được hỏi**
 
@@ -150,7 +150,7 @@ Trên tập val, E07 đạt AP 0,669 và XGBoost đạt 0,668. Hai con số gầ
 
 **Nếu được hỏi**
 
-- **Chênh 0,001 thì chọn E07 vì lý do gì?** Vì ba lý do: môn học yêu cầu deep learning, cross-validation cho thấy E07 ngang hoặc nhỉnh hơn XGBoost, và nó vẫn đủ nhanh cho API. Một tập val 1.056 khách không đủ để phân biệt hai model sát nhau như vậy.
+- **Chênh 0,001 thì chọn E07 vì lý do gì?** Vì ba lý do: môn học yêu cầu deep learning, cross-validation cho thấy E07 ngang XGBoost, và nó vẫn đủ nhanh cho API. Một tập val 1.056 khách không đủ để phân biệt hai model sát nhau như vậy.
 - **XGBoost còn dùng không?** Còn. Đó là baseline và là bản rollback, quay về bằng một lệnh.
 
 ## Slide 9. Kết quả trên tập test của XGBoost v1: đạt cả ba mục tiêu
@@ -171,7 +171,7 @@ Model E07 được làm sau lần chấm này. Nhóm giữ nguyên tắc chỉ d
 - **Precision bao nhiêu?** 0,528 trên test với XGBoost v1. Gọi hai khách thì khoảng một người thật sự sắp rời. Chấp nhận được vì gọi nhầm chỉ tốn một cuộc gọi và ưu đãi.
 - **Sao có bài báo đạt trên 0,9?** Thường do SMOTE trước khi chia tập, khiến khách giả gần giống khách test lọt vào train. Chia sạch thì ROC-AUC thường quanh 0,84–0,85; XGBoost v1 đạt 0,837 trên test, E07 đạt 0,852 khi cross-validation.
 
-## Slide 10. E05 và E06: coi churn là bất thường không hiệu quả
+## Slide 10. Hướng thử thêm: bất thường và contrastive đều không hơn
 
 *Khoảng 25 giây*
 
@@ -183,7 +183,9 @@ Kết quả ROC-AUC khoảng 0,5, tức là ngang tung đồng xu.
 
 Lý do thì phần EDA đã cho thấy. Khách rời đi không hề lạ: họ là khách mới, ký theo tháng, một kiểu khách rất phổ biến. Kết quả không tốt nhưng có ích, vì nó xác nhận bài toán này nên học có giám sát.
 
-## Slide 11. Deep learning: mạng nơ-ron học từ TabICL, ngang hoặc nhỉnh hơn XGBoost
+Nhóm cũng thử thêm contrastive learning vào model chính, bảy biến thể trên cùng 10 fold. Không biến thể nào cải thiện: tất cả lệch chưa tới 0,002 AP.
+
+## Slide 11. Deep learning: MLP học từ TabICL, ngang XGBoost đã tune
 
 *Khoảng 60 giây*
 
@@ -195,9 +197,9 @@ Thầy là TabICL, một transformer đã được huấn luyện sẵn trên r�
 
 Trò là năm mạng MLP nhỏ. Chúng học theo điểm của thầy thay vì nhãn rời hay ở, rồi lấy trung bình. API chỉ chạy năm mạng này nên vẫn nhanh.
 
-Biểu đồ là kết quả 10 lần cross-validation, so với XGBoost đã tune. E07 đạt AP 0,672, bằng model thầy và cao nhất trong các model phục vụ được.
+Biểu đồ là kết quả 10 lần cross-validation, so với XGBoost đã tune. E07 đạt ROC-AUC 0,852 và AP 0,672, bằng model thầy và cao nhất trong các model phục vụ được.
 
-Nhóm muốn nói rõ một điều: mức hơn XGBoost đã tune chỉ là 0,005 và chưa có ý nghĩa thống kê. Kết luận đúng là E07 ngang XGBoost, nhỉnh hơn một chút, chứ chưa phải là tốt hơn. Nhóm chọn E07 vì đó là model deep learning tốt nhất nhóm tìm được và nó không thua baseline nào.
+Nhóm muốn nói rõ một điều: mức hơn XGBoost đã tune chỉ là 0,005 và chưa có ý nghĩa thống kê. Kết luận đúng là E07 ngang XGBoost, chứ chưa phải là tốt hơn. Cách làm này không mới: một nghiên cứu năm 2026 đã chưng cất các model như TabICL trên 153 bộ dữ liệu. Phần của nhóm là áp dụng, kiểm chứng và đưa vào vận hành. Nhóm chọn E07 vì đó là model deep learning tốt nhất nhóm tìm được và nó không thua baseline nào.
 
 **Nếu được hỏi**
 
@@ -359,7 +361,7 @@ CI: mỗi lần push, code được kiểm tra và test, sau đó mới tạo im
 
 Drift: hệ thống so dữ liệu đang nhận với dữ liệu lúc huấn luyện, lệch quá mức thì cảnh báo.
 
-CT: sáng thứ Hai hằng tuần, nếu có dữ liệu mới thì huấn luyện lại. Model mới phải không kém bản cũ quá 0,01 AP, không làm chênh lệch với khách cao tuổi tệ đi, và chấm đúng các dòng mẫu.
+CT: sáng thứ Hai hằng tuần, hoặc khi bấm chạy workflow retrain trên GitHub Actions, nếu có dữ liệu mới thì huấn luyện lại. Workflow chạy trên máy của nhóm qua self-hosted runner, vì MLflow nằm ở đó. Model mới phải không kém bản cũ quá 0,01 AP, không làm chênh lệch với khách cao tuổi tệ đi, và chấm đúng các dòng mẫu.
 
 Xin lưu ý: drift chỉ cảnh báo, không tự huấn luyện lại. Và model qua cổng cũng chỉ là ứng viên, người duyệt mới là người quyết định.
 
@@ -403,6 +405,6 @@ Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm r
 
 **Nói**
 
-Tóm lại có ba ý. Model đáng tin: model deep learning E07 ngang hoặc nhỉnh hơn XGBoost khi cross-validation, và XGBoost v1 đạt cả ba mục tiêu trên tập test chỉ chấm một lần. Có giá trị kinh doanh: biết nên gọi ai, vì sao và nói gì. Và vận hành được: có giám sát, tự kiểm tra, tự quay lại khi lỗi, nhưng con người vẫn giữ quyền quyết định.
+Tóm lại có ba ý. Model đáng tin: model deep learning E07 ngang XGBoost đã tune khi cross-validation, ROC-AUC 0,85, và XGBoost v1 đạt cả ba mục tiêu trên tập test chỉ chấm một lần. Có giá trị kinh doanh: biết nên gọi ai, vì sao và nói gì. Và vận hành được: có giám sát, tự kiểm tra, tự quay lại khi lỗi, nhưng con người vẫn giữ quyền quyết định.
 
 Nhóm em xin cảm ơn thầy cô và các bạn. Nhóm sẵn sàng nhận câu hỏi ạ.
