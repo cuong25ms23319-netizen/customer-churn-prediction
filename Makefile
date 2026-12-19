@@ -10,7 +10,7 @@ export GIT_SHA
 
 .PHONY: setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
-	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance finetune-report survival
+	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance supcon-kd finetune-report survival
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -80,6 +80,12 @@ oneclass-cl:
 # Students and report from the cached TabICL scores (the teacher step is in the script docstring)
 distill:
 	$(BIN)/python scripts/distill_benchmark.py
+
+# SupCon + KD study on the CV folds (needs reports/distillation_teacher_cv.npz).
+supcon-kd:
+	$(BIN)/python scripts/supcon_kd.py screen
+	$(BIN)/python scripts/supcon_kd.py run
+	MLFLOW_TRACKING_URI=$(or $(MLFLOW_TRACKING_URI),http://localhost:5001) $(BIN)/python scripts/supcon_kd.py report
 
 # Class imbalance study on the CV folds (needs reports/distillation_teacher_cv.npz).
 imbalance:

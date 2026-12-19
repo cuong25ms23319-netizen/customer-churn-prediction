@@ -138,6 +138,10 @@ evaluation follows EMPC (Verbraken et al., IEEE TKDE 2013) in a simpler fixed-co
 - One-class + contrastive learning (`reports/oneclass_contrastive.md`, 10-fold CV on
   train+val): the contrastive term prevents collapse but the best no-label variant reaches
   AP 0.31 vs 0.657 for XGBoost; Deep SAD and supervised contrastive do not beat XGBoost either.
+- SupCon added to distillation (`reports/supcon_kd.md`, `make supcon-kd`, 10 CV folds, 5 seeds):
+  seven variants, including teacher-guided positives, all within 0.002 AP of E07 (0.6722); none
+  reaches 0.680. Distillation itself is what helps (+0.0076 AP over hard labels, 9/10 folds).
+  Related published work is listed in `docs/RELATED_WORK.md`.
 - Class imbalance study (`reports/imbalance.md`, `make imbalance`, 10 CV folds): class weights,
   focal loss, random over- and undersampling and SMOTE do not improve AP over the untreated
   network (all within 0.005; SMOTE lowest). They raise the raw probabilities (mean 0.38-0.44

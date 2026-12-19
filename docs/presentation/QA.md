@@ -46,6 +46,26 @@ Nhóm đã tái hiện lỗi đó: SMOTE trước khi chia dữ liệu thì cùn
 đúng (SMOTE chỉ trong phần train) thì AP 0,661 và F1 0,631. Số cao là do khách giả nằm ở cả hai
 phía của phép chia và tập chấm đã bị cân bằng 50/50.
 
+**5d. Đã có bài báo nào chỉ ra lỗi này chưa?**
+Có. Roy (arXiv:2610.00118, tháng 9/2026) kiểm tra chính bộ Telco và thấy SMOTE trước khi chia làm
+F1 tăng 13 điểm. Kết quả của nhóm trùng với bài đó, nên nhóm coi đây là tái hiện độc lập, không
+phải phát hiện mới. Danh sách bài liên quan ở `docs/RELATED_WORK.md`.
+
+**5e. Nếu dùng ROC-AUC thay cho AP thì sao?**
+Kết luận không đổi. E07 đạt ROC-AUC 0,852, model thầy 0,853, XGBoost đã tune 0,850. Các bài chia dữ
+liệu đúng trên Telco thường ở mức 0,84–0,85. Nhóm báo cả hai: ROC-AUC để so với tài liệu, AP vì dữ
+liệu lệch (đoán bừa được 0,265).
+
+**5f. Nhóm có thử contrastive learning kết hợp distillation không?**
+Có, 7 biến thể SupCon trên cùng 10 fold (`reports/supcon_kd.md`), kể cả bản dùng điểm của model thầy
+để cân trọng số cặp dương. Tất cả nằm trong ±0,002 AP so với E07 (0,672); không bản nào đạt 0,680.
+Phần tạo ra khác biệt là distillation (+0,008 so với nhãn cứng, thắng 9/10 fold), không phải SupCon.
+
+**5g. Cách của nhóm có mới không?**
+Không mới về thuật toán. Chưng cất foundation model dạng bảng vào model nhỏ đã có (Tanna và cộng
+sự, arXiv:2605.18654, tháng 5/2026; Fakoor và cộng sự, NeurIPS 2020). Điểm riêng của nhóm là MLP trò
+giữ được chất lượng của thầy trên bộ này, bốn kết quả âm tính có đối chứng, và cả hệ thống chạy thật.
+
 **6. Sao dùng AP mà không phải accuracy hay ROC-AUC?**
 Accuracy 73,5% chỉ cần đoán "không ai rời đi". ROC-AUC dễ trông đẹp khi dữ liệu lệch. AP tập trung
 vào lớp churn; đoán ngẫu nhiên có AP = 0,265. Model production E07 đạt 0,669 trên val (0,672 khi

@@ -27,7 +27,7 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | 4 | Return | `make switch VERSION=v5` | `/ready` shows v5 (E07); row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
 | 5 | ApiDown | `docker compose stop api`, wait, `docker compose start api` | alert pending then firing, then resolved | `evidence/NN-apidown.png` |
 | 6 | Drift | `make drift-demo MODE=drift` | FeatureDrift + ScoreDrift pending, then firing; "Drift & automation" row shows the moved fields | `evidence/grafana_drift_detected.jpg` |
-| 7 | Retrain | `python scripts/make_incoming_sample.py && make retrain` | new version registered as challenger, gate numbers printed | `ops/status/retrain.json` |
+| 7 | Retrain (CT) | GitHub: Actions → retrain → Run workflow (self-hosted runner, `docs/CT_GITHUB_ACTIONS.md`). Without GitHub: `python scripts/make_incoming_sample.py && make retrain FORCE=1` | run page shows the gate table; new version registered as `challenger` in MLflow; `/ready` still shows v5 | `ops/status/retrain.json` |
 | 8 | Auto-deploy | `make promote MV=<n> REASON=...` then `DESIRED_FILE=deploy/production.env make deploy-once` | `/ready` shows the new champion; RELEASES row by deploy-agent | `evidence/grafana_auto_rollback.jpg` |
 
 Q&A only: `bash scripts/demo_traffic.sh &` then `bash scripts/switch_model.sh v9 --allow-missing`
@@ -48,6 +48,6 @@ Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation mac
 | Load test p95 (`make load`) | < 100 ms | v5 (E07): 91.6 ms on 2026-12-19; XGBoost v1 with SHAP-based actions: 83.2 ms (10 clients, 60 s, 0 errors) |
 | FeatureDrift + ScoreDrift fire after 600 drifted requests (2026-12-05) | 15m window, for 2m | 125 s |
 | Normal traffic, 600 real rows: highest PSI | < 0.1 | 0.029 (score) |
-| `make retrain` on 700 new rows (train, gate, register) | – | 36 s |
+| `make retrain` on 700 new rows (train, gate, register) | – | 36 s; 45 s on 2026-12-19 through `scripts/ci_retrain.sh` (v6 = E02, AP 0.683 vs champion 0.676, challenger) |
 | Deploy agent: alias change v1 → v4 (resolve, recreate, smoke) | – | 10 s |
 | Deploy agent: broken image tag → automatic rollback | – | 6 s, no downtime (pull failed first) |

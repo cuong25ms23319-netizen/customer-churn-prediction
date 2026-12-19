@@ -1,0 +1,62 @@
+# Continuous training on the team's own machine (self-hosted runner).
+# The runner sits on the host that already runs the Compose stack, so the job reaches MLflow and
+# the model folder. It runs the same `make retrain` as the weekly `retrainer` container:
+# validate new data, train, quality gate against the champion, register as `challenger`.
+# It never promotes: a person does that with `make promote`.
+#
+# Only started by hand or by the schedule, never by a pull request: a self-hosted runner must not
+# run code from forks. Runner setup: docs/CT_GITHUB_ACTIONS.md.
+name: retrain
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample_rows:
+        description: Demo only. Write this many simulated new customers first (0 = use data/incoming as it is)
+        default: "700"
+      force:
+        description: Train even when data/incoming has not changed
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 2 * * 1" # Monday 02:00 UTC, same as the retrainer container
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    runs-on: [self-hosted, churn-host]
+    timeout-minutes: 30
+    env:
+      # Absolute path of the repository checkout that runs the Compose stack (repository variable).
+      CHURN_HOME: ${{ vars.CHURN_HOME }}
+      SAMPLE_ROWS: ${{ inputs.sample_rows || '0' }}
+      FORCE: ${{ inputs.force && '1' || '' }}
+      RUN_NUMBER: ${{ github.run_number }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Check the host
+        run: bash "$CHURN_HOME/scripts/ci_retrain.sh" check
+
+      - name: Simulated new customers (demo)
+        if: env.SAMPLE_ROWS != '0'
+        run: bash "$CHURN_HOME/scripts/ci_retrain.sh" sample
+
+      - name: Retrain, quality gate, register challenger
+        run: bash "$CHURN_HOME/scripts/ci_retrain.sh" run
+
+      - name: Result
+        if: always()
+        run: bash "$CHURN_HOME/scripts/ci_retrain.sh" summary >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retrain-status
+          path: ${{ vars.CHURN_HOME }}/ops/status/retrain.json
+          if-no-files-found: warn
