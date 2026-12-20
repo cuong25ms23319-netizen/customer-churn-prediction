@@ -1,0 +1,22 @@
+# Alertmanager: groups the alerts Prometheus sends and delivers them to a Telegram chat.
+# entrypoint.sh fills __RECEIVER__ and __CHAT_ID__ from TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
+# (.env). Without them the receiver is `none`: alerts still show at http://localhost:9093.
+route:
+  receiver: __RECEIVER__
+  group_by: [alertname]
+  group_wait: 5s        # demo values; use 30s / 5m in production
+  group_interval: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: none
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /tmp/telegram_bot_token
+        chat_id: __CHAT_ID__
+        parse_mode: HTML          # the template escapes every value (summaries contain < and >)
+        send_resolved: true
+        message: '{{ template "churn.telegram" . }}'
+
+templates:
+  - /etc/alertmanager/telegram.tmpl

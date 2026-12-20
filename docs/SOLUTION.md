@@ -42,7 +42,7 @@ trải. Hệ thống chỉ gợi ý; con người quyết định. Nó không t�
 | 2 cảnh báo demo được | 6 cảnh báo; `ApiDown` đã demo có tin nhắn |
 
 So với kế hoạch ban đầu, nhóm làm thêm: model deep learning làm production (kế hoạch chỉ so sánh
-rồi chọn theo số liệu), huấn luyện lại định kỳ, theo dõi drift, hộp thư cảnh báo và trang `/ui`.
+rồi chọn theo số liệu), huấn luyện lại định kỳ, theo dõi drift, cảnh báo gửi qua Telegram và trang `/ui`.
 
 ## 3. Dữ liệu
 
@@ -163,7 +163,7 @@ Thí nghiệm trên 10 fold, MLP-PLR × 3 seed (`reports/imbalance.md`):
 | Prometheus | 9090 | Thu số liệu mỗi 15 giây, tính drift, đánh giá 6 luật cảnh báo |
 | Grafana | 3000 | Một dashboard "Churn API" |
 | ops-exporter | 9101 | Xuất trạng thái lần huấn luyện lại và lần deploy gần nhất |
-| notifier | 9094 | Hộp thư cảnh báo trên web |
+| Alertmanager | 9093 | Nhận cảnh báo từ Prometheus, gửi tin vào nhóm Telegram |
 | trainer, retrainer | – | Huấn luyện theo lệnh và theo lịch, cùng image với API |
 
 - **Gói model:** thư mục `models/<phiên bản>/` chứa bộ tiền xử lý, model và `metadata.json`. API
@@ -187,10 +187,10 @@ Thí nghiệm trên 10 fold, MLP-PLR × 3 seed (`reports/imbalance.md`):
   bản model, drift (PSI) của từng cột đầu vào và của điểm.
 - **Sáu cảnh báo:** `ApiDown`, `HighErrorRate`, `FeatureDrift`, `ScoreDrift`, `RetrainFailed`,
   `DeployFailed`. Hai cảnh báo drift kêu khi PSI trên 0,2.
-- **Tin nhắn:** Prometheus gửi cảnh báo tới hộp thư web ở cổng 9094. Mỗi cảnh báo có một tin khi
-  bắt đầu và một tin khi hết, kèm việc cần làm. Đã thử thật: tắt API thì 81 giây sau có tin,
-  bật lại thì 31 giây sau có tin "đã hết". Hộp thư là bản thay thế nhỏ cho Alertmanager và một
-  kênh chat; nó không gộp nhóm, không tắt tiếng, không có đăng nhập.
+- **Tin nhắn:** Prometheus gửi cảnh báo tới Alertmanager, Alertmanager gửi tin vào một nhóm
+  Telegram: một tin khi cảnh báo bắt đầu và một tin khi hết, kèm việc cần làm. Token của bot nằm
+  trong `.env`, không lên git; khi chưa đặt token, cảnh báo chỉ hiện ở cổng 9093. Đã thử: tắt API
+  thì cảnh báo `ApiDown` tới Alertmanager sau khoảng 80 giây.
 - Cảnh báo chỉ báo. Người vận hành xử lý theo `docs/ALERT_RUNBOOK.md`.
 
 ### 6.2 CI/CD
@@ -275,6 +275,6 @@ cp .env.example .env
 make setup data train up smoke
 ```
 
-API và trang `/ui` ở `localhost:8000`, MLflow `:5001`, Prometheus `:9090`, Grafana `:3000`, hộp
-thư cảnh báo `:9094`. Lệnh khác: `make test`, `make retrain FORCE=1`, `make switch VERSION=v1`,
+API và trang `/ui` ở `localhost:8000`, MLflow `:5001`, Prometheus `:9090`, Grafana `:3000`, Alertmanager
+`:9093`. Lệnh khác: `make test`, `make retrain FORCE=1`, `make switch VERSION=v1`,
 `make promote MV=<n>`.

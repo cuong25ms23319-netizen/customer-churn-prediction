@@ -18,7 +18,7 @@ def test_prometheus_and_alerts():
     jobs = {j["job_name"]: j["static_configs"][0]["targets"] for j in prom["scrape_configs"]}
     assert jobs == {"churn-api": ["api:8000"], "churn-ops": ["ops-exporter:9101"]}
     targets = prom["alerting"]["alertmanagers"][0]["static_configs"][0]["targets"]
-    assert targets == ["notifier:9094"]  # the alert inbox
+    assert targets == ["alertmanager:9093"]
     alerts = _yaml("monitoring/prometheus/alerts.yml")
     all_rules = [r for g in alerts["groups"] for r in g["rules"]]
     rules = {r["alert"]: r for r in all_rules if "alert" in r}
@@ -79,9 +79,11 @@ def test_compose():
         "trainer",
         "retrainer",
         "ops-exporter",
-        "notifier",
+        "alertmanager",
     }
-    assert services["notifier"]["ports"] == ["9094:9094"]
+    am = services["alertmanager"]
+    assert am["ports"] == ["9093:9093"]
+    assert am["environment"]["TELEGRAM_BOT_TOKEN"] == "${TELEGRAM_BOT_TOKEN:-}"  # never in git
     assert services["retrainer"]["profiles"] == ["ops"]
     assert "./ops/status:/app/ops/status:ro" in services["ops-exporter"]["volumes"]
     assert "5001:5000" in services["mlflow"]["ports"]
@@ -98,7 +100,14 @@ def test_env_example_keys():
         for line in (REPO_ROOT / ".env.example").read_text().splitlines()
         if "=" in line
     }
-    assert keys == {"MODEL_VERSION", "IMAGE_REPO", "IMAGE_TAG", "GF_SECURITY_ADMIN_PASSWORD"}
+    assert keys == {
+        "MODEL_VERSION",
+        "IMAGE_REPO",
+        "IMAGE_TAG",
+        "GF_SECURITY_ADMIN_PASSWORD",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
+    }
 
 
 def test_workflows_parse():
@@ -160,3 +169,20 @@ def test_dashboards_are_generated_from_script():
     subprocess.run([sys.executable, str(REPO_ROOT / "scripts/build_dashboard.py")], check=True)
     after = {p.name: p.read_text() for p in (MON / "grafana/dashboards").glob("*.json")}
     assert before == after, "dashboard JSON is stale: run scripts/build_dashboard.py"
+
+
+def test_alertmanager_sends_to_telegram():
+    root = REPO_ROOT / "monitoring/alertmanager"
+    raw = (root / "alertmanager.yml").read_text()
+    cfg = yaml.safe_load(raw.replace("__RECEIVER__", "telegram").replace("__CHAT_ID__", "-100123"))
+    assert cfg["route"]["receiver"] == "telegram"
+    tg = {r["name"]: r for r in cfg["receivers"]}["telegram"]["telegram_configs"][0]
+    assert tg["chat_id"] == -100123 and tg["send_resolved"] is True
+    assert tg["bot_token_file"] == "/tmp/telegram_bot_token" and "bot_token" not in tg
+    template = (root / "telegram.tmpl").read_text()
+    alerts = _yaml("monitoring/prometheus/alerts.yml")
+    names = [r["alert"] for g in alerts["groups"] for r in g["rules"] if "alert" in r]
+    for name in names:  # every alert has a title, an impact and an action
+        assert template.count(f'"{name}"') == 3, name
+    assert tg["parse_mode"] == "HTML" and "| html" in template  # values are escaped
+    assert "TELEGRAM_BOT_TOKEN=\n" in (REPO_ROOT / ".env.example").read_text()

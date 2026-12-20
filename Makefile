@@ -8,7 +8,7 @@ PROM_IMAGE := prom/prometheus:v3.16.0
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
-.PHONY: error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
+.PHONY: alert-test telegram-chat-id error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance supcon-kd finetune-report survival
 
@@ -51,10 +51,10 @@ build:
 	docker compose build api
 
 up: build ops-dirs
-	docker compose up -d --wait api mlflow prometheus grafana ops-exporter notifier
+	docker compose up -d --wait api mlflow prometheus grafana ops-exporter alertmanager
 
 ops-dirs:
-	mkdir -p ops/status ops/alerts data/incoming
+	mkdir -p ops/status data/incoming
 
 down:
 	docker compose down
@@ -90,6 +90,13 @@ supcon-kd:
 # Class imbalance study on the CV folds (needs reports/distillation_teacher_cv.npz).
 imbalance:
 	$(BIN)/python scripts/imbalance_study.py
+
+# Alerts to Telegram: see docs/ALERT_RUNBOOK.md for the one-time setup.
+alert-test:
+	bash scripts/alert_test.sh
+
+telegram-chat-id:
+	bash scripts/telegram_chat_id.sh
 
 # Why every model stops near AP 0.67: error overlap, segments, learning curves, call budgets.
 error-analysis:

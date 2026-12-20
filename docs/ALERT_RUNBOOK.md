@@ -4,10 +4,23 @@ Cảnh báo chỉ báo, người vận hành xử lý. Ngoại lệ duy nhất: 
 bản cũ trước rồi mới báo. Luật nằm ở `monitoring/prometheus/alerts.yml`, xem trạng thái tại
 `http://localhost:9090/alerts`.
 
-Tin nhắn cảnh báo hiện ở **hộp thư cảnh báo**, `http://localhost:9094` (dịch vụ `notifier`,
-`src/churn/notifier.py`). Prometheus gửi cảnh báo tới đó; mỗi cảnh báo tạo một tin khi bắt đầu kêu
-và một tin khi hết, kèm việc cần làm lấy từ bảng dưới đây. Nút "Gửi tin thử" thêm một tin đánh dấu
-là tin thử. Trang `/ui` có nút "Cảnh báo" dẫn tới hộp thư và hiện số cảnh báo đang kêu.
+Prometheus gửi cảnh báo tới **Alertmanager** (`http://localhost:9093`, cấu hình ở
+`monitoring/alertmanager/`). Alertmanager gửi một tin vào nhóm Telegram khi cảnh báo bắt đầu kêu và
+một tin khi hết, kèm việc cần làm lấy từ bảng dưới đây. Trang `/ui` có nút "Cảnh báo" dẫn tới
+Alertmanager và hiện số cảnh báo đang kêu.
+
+## Cài Telegram (một lần, khoảng 5 phút)
+
+1. Trong Telegram, chat với `@BotFather`, gõ `/newbot`, đặt tên. BotFather trả về một token.
+2. Tạo một nhóm (ví dụ "Churn alerts"), thêm bot vào nhóm, gửi một tin bất kỳ trong nhóm.
+3. Ghi token vào file `.env` (file này không lên git): `TELEGRAM_BOT_TOKEN=<token>`.
+4. Chạy `make telegram-chat-id`, chép dòng `TELEGRAM_CHAT_ID=...` của nhóm vào `.env`.
+5. Chạy `docker compose up -d alertmanager`, rồi `make alert-test`. Trong vài giây nhóm nhận một
+   tin "ĐANG KÊU · TIN THỬ", khoảng 90 giây sau nhận tin "ĐÃ HẾT".
+
+Xem tin trên web ở `https://web.telegram.org`. Khi hai biến trên để trống, Alertmanager vẫn chạy
+và hiện cảnh báo ở cổng 9093 nhưng không gửi tin. Token là bí mật: không đưa vào git, slide hay
+ảnh chụp màn hình.
 
 | Cảnh báo | Kêu khi nào | Máy tự làm | Người cần làm |
 | --- | --- | --- | --- |
@@ -52,9 +65,7 @@ make deploy-once                     # chạy lại deploy agent một lần
 
 ## Giới hạn
 
-- Hộp thư cảnh báo là bản thay thế nhỏ cho Alertmanager và một kênh chat: không gộp nhóm, không tắt
-  tiếng, không gửi lại, không có đăng nhập. Môi trường thật dùng Alertmanager gửi tới Slack, Teams
-  hoặc email; chỉ cần đổi địa chỉ trong mục `alerting` của `prometheus.yml`.
-
+- Tin Telegram cần mạng ra ngoài; mất mạng thì cảnh báo vẫn hiện ở cổng 9093. Thời gian gộp nhóm
+  (5 giây, 30 giây) là giá trị demo.
 - Chưa có cảnh báo độ trễ.
 - Cửa sổ 1 phút và 15 phút là giá trị demo. Chạy thật nên dùng 5 phút cho API và từ 1 giờ cho drift.

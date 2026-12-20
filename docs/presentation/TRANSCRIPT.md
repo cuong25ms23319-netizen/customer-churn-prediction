@@ -4,7 +4,9 @@ Phần **Nói** là lời đọc, cũng nằm trong Notes của từng slide. Ph
 
 Thời lượng ước tính ở tốc độ khoảng 180 tiếng mỗi phút: nói khoảng 13 phút, cộng 6 phút demo, vừa khung 19 phút. Hãy đọc thử có bấm giờ để chỉnh.
 
-Nếu thiếu giờ, nói ngắn lại ở các slide 10 (E05, E06), 14 (khách ở lại bao lâu) và 17 (luồng MLflow).
+Nếu thiếu giờ, nói ngắn lại ở các slide 10 (E05, E06) và 14 (khách ở lại bao lâu).
+
+Slide 23 (luồng MLflow chi tiết) là slide dự phòng, đặt sau "Tóm lại": không trình bày, chỉ mở khi được hỏi về MLflow.
 
 ## Slide 1. Dự đoán khách hàng rời mạng và gợi ý giữ chân
 
@@ -298,23 +300,7 @@ Tất cả chạy bằng Docker Compose trên một máy. Model không nằm tro
 - **API có phụ thuộc MLflow không?** Không, lúc phục vụ API chỉ đọc gói model trên đĩa. MLflow tắt thì API vẫn chạy.
 - **Sao không dùng Kubernetes?** Một máy là đủ cho quy mô này. Compose đơn giản và ai cũng chạy lại được. Khi cần nhiều bản sao thì mới chuyển.
 
-## Slide 17. Luồng MLflow chi tiết: tracking, registry, deploy
-
-*Khoảng 30 giây*
-
-**Nói**
-
-Slide này đi sâu vào đường đi của một model, theo các số trên hình.
-
-Huấn luyện xong, mọi tham số, chỉ số và gói model được ghi vào MLflow. Model được đăng ký thành một version với nhãn challenger, nghĩa là ứng viên.
-
-Người duyệt xem kết quả rồi chạy lệnh promote, nhãn champion chuyển sang version mới. Deploy agent tải champion về, kiểm tra bằng vài dòng mẫu đã biết trước đáp án, rồi khởi động lại API. Nếu kiểm tra thất bại, nó tự quay về bản cũ.
-
-**Nếu được hỏi**
-
-- **Golden rows là gì?** Vài khách mẫu lưu kèm điểm đúng trong gói model. Khi nạp, API chấm lại; lệch là từ chối model đó.
-
-## Slide 18. Trang cho đội chăm sóc: gọi ai, vì sao, nói gì
+## Slide 17. Trang cho đội chăm sóc: gọi ai, vì sao, nói gì
 
 *Khoảng 35 giây*
 
@@ -330,7 +316,7 @@ Nhân viên còn có thể thử thay đổi. Khách này đang ở mức 91%. C
 
 - **API có những endpoint nào?** /predict trả điểm, mức rủi ro và hành động. /explain trả SHAP. /customers trả danh sách. /ready cho biết version đang chạy. /metrics dành cho Prometheus.
 
-## Slide 19. Giám sát: một dashboard Grafana duy nhất
+## Slide 18. Giám sát: một dashboard Grafana duy nhất
 
 *Khoảng 25 giây*
 
@@ -349,7 +335,7 @@ Về kinh doanh, có 2.271 khách từ mức trung bình trở lên nên gọi. 
 - **Cảnh báo kêu thì làm gì?** API sập hoặc nhiều lỗi: xem log, bật lại hoặc quay về model cũ. Drift: tìm cột bị lệch, lỗi dữ liệu thì sửa nguồn, thay đổi thật thì huấn luyện lại. Retrain lỗi: model cũ vẫn chạy, đọc lý do rồi sửa. Deploy lỗi: agent tự thử quay về bản cũ, người kiểm tra lại. Chi tiết ở docs/ALERT_RUNBOOK.md.
 - **Cảnh báo có gửi email không?** Chưa. Hiện chỉ xem trên Prometheus và Grafana. Muốn gửi ra ngoài cần thêm Alertmanager.
 
-## Slide 20. CI/CD và CT: máy làm việc lặp lại, người quyết định
+## Slide 19. CI/CD và CT: máy làm việc lặp lại, người quyết định
 
 *Khoảng 45 giây*
 
@@ -371,7 +357,7 @@ Xin lưu ý: drift chỉ cảnh báo, không tự huấn luyện lại. Và mode
 - **PSI là gì?** Số đo độ lệch giữa hai phân phối. Dưới 0,1 là ổn, trên 0,2 thì cảnh báo.
 - **Chạy lúc mấy giờ?** 02:00 UTC thứ Hai, tức 9 giờ sáng giờ Việt Nam.
 
-## Slide 21. Demo trực tiếp (6 phút)
+## Slide 20. Demo trực tiếp (6 phút)
 
 *Khoảng 20 giây giới thiệu, sau đó demo 6 phút*
 
@@ -385,7 +371,7 @@ Mở trang chăm sóc và chọn khách rủi ro cao nhất. Xem lý do, rồi t
 
 - **Bước cảnh báo mất bao lâu?** Đo thật khoảng 91 giây từ lúc tắt đến lúc cảnh báo firing. Nên tắt API rồi nói tiếp trong lúc chờ.
 
-## Slide 22. Hạn chế và bước tiếp theo
+## Slide 21. Hạn chế và bước tiếp theo
 
 *Khoảng 35 giây*
 
@@ -399,7 +385,7 @@ Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm r
 
 - **Nếu làm lại từ đầu thì đổi gì?** Dùng cross-validation ngay từ đầu thay vì một tập val, và thiết kế thử A/B song song với model.
 
-## Slide 23. Tóm lại
+## Slide 22. Tóm lại
 
 *Khoảng 25 giây*
 
@@ -408,3 +394,19 @@ Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm r
 Tóm lại có ba ý. Model đáng tin: model deep learning E07 ngang XGBoost đã tune khi cross-validation, ROC-AUC 0,85, và XGBoost v1 đạt cả ba mục tiêu trên tập test chỉ chấm một lần. Có giá trị kinh doanh: biết nên gọi ai, vì sao và nói gì. Và vận hành được: có giám sát, tự kiểm tra, tự quay lại khi lỗi, nhưng con người vẫn giữ quyền quyết định.
 
 Nhóm em xin cảm ơn thầy cô và các bạn. Nhóm sẵn sàng nhận câu hỏi ạ.
+
+## Slide 23 (dự phòng). Luồng MLflow chi tiết: tracking, registry, deploy
+
+*Chỉ mở khi được hỏi về MLflow, khoảng 30 giây*
+
+**Nói**
+
+Slide này đi sâu vào đường đi của một model, theo các số trên hình.
+
+Huấn luyện xong, mọi tham số, chỉ số và gói model được ghi vào MLflow. Model được đăng ký thành một version với nhãn challenger, nghĩa là ứng viên.
+
+Người duyệt xem kết quả rồi chạy lệnh promote, nhãn champion chuyển sang version mới. Deploy agent tải champion về, kiểm tra bằng vài dòng mẫu đã biết trước đáp án, rồi khởi động lại API. Nếu kiểm tra thất bại, nó tự quay về bản cũ.
+
+**Nếu được hỏi**
+
+- **Golden rows là gì?** Vài khách mẫu lưu kèm điểm đúng trong gói model. Khi nạp, API chấm lại; lệch là từ chối model đó.

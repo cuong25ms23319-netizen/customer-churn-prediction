@@ -1,0 +1,59 @@
+{{/* Telegram message for the churn alerts (HTML parse mode; every value is escaped with `html`).
+     Title, impact and action follow docs/ALERT_RUNBOOK.md. */}}
+{{ define "churn.title" -}}
+{{- if eq .Labels.alertname "ApiDown" }}Churn API is not responding
+{{- else if eq .Labels.alertname "HighErrorRate" }}High 5xx error rate on the Churn API
+{{- else if eq .Labels.alertname "FeatureDrift" }}Input data has drifted from the training data
+{{- else if eq .Labels.alertname "ScoreDrift" }}Churn score distribution has shifted
+{{- else if eq .Labels.alertname "RetrainFailed" }}Scheduled retraining did not produce a model
+{{- else if eq .Labels.alertname "DeployFailed" }}Automatic deployment failed
+{{- else }}{{ .Labels.alertname | html }}{{ end }}
+{{- end }}
+
+{{ define "churn.impact" -}}
+{{- if eq .Labels.alertname "ApiDown" }}No customer can be scored; the care-team page is unavailable.
+{{- else if eq .Labels.alertname "HighErrorRate" }}Some scoring requests are failing for the care team.
+{{- else if eq .Labels.alertname "FeatureDrift" }}Scores may be less reliable for the current customers.
+{{- else if eq .Labels.alertname "ScoreDrift" }}The share of customers flagged as high risk may be wrong.
+{{- else if eq .Labels.alertname "RetrainFailed" }}None for users. The current model keeps serving.
+{{- else if eq .Labels.alertname "DeployFailed" }}The previous release was restored automatically; the new one is not live.
+{{- else }}Unknown.{{ end }}
+{{- end }}
+
+{{ define "churn.action" -}}
+{{- if eq .Labels.alertname "ApiDown" }}Check the logs (docker compose logs api), then restart the API.
+{{- else if eq .Labels.alertname "HighErrorRate" }}Check the logs. If errors began after a model change, roll back (make switch VERSION=v1).
+{{- else if eq .Labels.alertname "FeatureDrift" }}Find the drifted field in the Grafana Drift panel. Fix the source if it is a data-entry error; otherwise collect labelled data and retrain.
+{{- else if eq .Labels.alertname "ScoreDrift" }}Check whether FeatureDrift is also firing and whether the model was changed. Review the high-risk list by hand meanwhile.
+{{- else if eq .Labels.alertname "RetrainFailed" }}Read the reason above, fix the incoming data, then run make retrain.
+{{- else if eq .Labels.alertname "DeployFailed" }}Check GET /ready, then fix the image or the model before deploying again.
+{{- else }}See docs/ALERT_RUNBOOK.md.{{ end }}
+{{- end }}
+
+{{ define "churn.telegram" -}}
+{{- range .Alerts.Firing -}}
+{{ if eq .Labels.severity "critical" }}🔴 <b>CRITICAL</b>{{ else }}🟠 <b>WARNING</b>{{ end }}  ·  FIRING{{ if .Labels.test }}  ·  TEST{{ end }}
+<b>{{ template "churn.title" . }}</b>
+
+<b>Alert:</b> <code>{{ .Labels.alertname | html }}</code>
+<b>Service:</b> churn-api{{ if .Labels.model_version }} (model {{ .Labels.model_version | html }}){{ end }}
+<b>Started:</b> {{ .StartsAt.UTC.Format "2006-01-02 15:04:05" }} UTC
+<b>Summary:</b> {{ .Annotations.summary | html }}
+<b>Impact:</b> {{ template "churn.impact" . }}
+<b>Action:</b> {{ template "churn.action" . }}
+
+<a href="http://localhost:9093/#/alerts">Alertmanager</a>  ·  <a href="http://localhost:9090/alerts">Prometheus</a>  ·  <a href="http://localhost:3000">Grafana</a>
+Runbook: docs/ALERT_RUNBOOK.md
+
+{{ end }}
+{{- range .Alerts.Resolved -}}
+✅ <b>RESOLVED</b>{{ if .Labels.test }}  ·  TEST{{ end }}
+<b>{{ template "churn.title" . }}</b>
+
+<b>Alert:</b> <code>{{ .Labels.alertname | html }}</code>
+<b>Started:</b> {{ .StartsAt.UTC.Format "2006-01-02 15:04:05" }} UTC
+<b>Resolved:</b> {{ .EndsAt.UTC.Format "2006-01-02 15:04:05" }} UTC
+<b>Duration:</b> {{ (.EndsAt.Sub .StartsAt).Round 1000000000 }}
+
+{{ end }}
+{{- end }}

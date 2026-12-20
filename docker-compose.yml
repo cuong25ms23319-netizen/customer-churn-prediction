@@ -128,19 +128,18 @@ services:
       - ./ops/status:/app/ops/status:ro
     restart: unless-stopped
 
-  # Alert inbox: Prometheus posts firing and resolved alerts here; messages at http://localhost:9094
-  notifier:
-    <<: *app
-    command: ["python", "-m", "churn.notifier", "--port", "9094"]
+  # Alertmanager: receives alerts from Prometheus and sends them to Telegram (docs/ALERT_RUNBOOK.md).
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     volumes:
-      - ./ops/alerts:/app/ops/alerts
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
     ports:
-      - "9094:9094"
+      - "9093:9093"
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9094/healthz', timeout=2)"]
-      interval: 10s
-      timeout: 3s
 
 volumes:
   mlflow-data:

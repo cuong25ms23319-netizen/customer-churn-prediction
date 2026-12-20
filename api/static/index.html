@@ -209,7 +209,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
   <button class="btn iconbtn" id="reload" title="Tải lại danh sách (R)" aria-label="Tải lại danh sách">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
   </button>
-  <a class="btn hide-sm" id="alerts" target="_blank" rel="noopener" title="Hộp thư cảnh báo">Cảnh báo<span class="count" id="alerts-n" hidden></span></a>
+  <a class="btn hide-sm" id="alerts" target="_blank" rel="noopener" title="Cảnh báo đang kêu (Alertmanager)">Cảnh báo<span class="count" id="alerts-n" hidden></span></a>
   <a class="btn hide-sm" href="/docs" target="_blank" rel="noopener">API docs</a>
 </header>
 
@@ -643,12 +643,13 @@ function exportCsv() {
 }
 
 // ---------- alerts ----------
-// The inbox is another service (port 9094); when it is not running the link just shows no count.
-const INBOX = `http://${location.hostname}:9094`;
+// Alertmanager is another service (port 9093); when it is not running the link shows no count.
+const ALERTS = `http://${location.hostname}:9093`;
 async function pollAlerts() {
-  $("alerts").href = INBOX + "/";
+  $("alerts").href = ALERTS + "/#/alerts";
   try {
-    const { firing } = await (await fetch(INBOX + "/api/messages", { cache: "no-store" })).json();
+    const r = await fetch(ALERTS + "/api/v2/alerts?active=true&silenced=false&inhibited=false", { cache: "no-store" });
+    const firing = (await r.json()).length;
     $("alerts-n").hidden = !firing;
     $("alerts-n").textContent = firing;
   } catch { $("alerts-n").hidden = true; }
