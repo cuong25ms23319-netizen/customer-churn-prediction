@@ -8,7 +8,7 @@ PROM_IMAGE := prom/prometheus:v3.16.0
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
-.PHONY: alert-test telegram-chat-id error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
+.PHONY: model-pack model-install alert-test telegram-chat-id error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance supcon-kd finetune-report survival
 
@@ -116,6 +116,13 @@ survival:
 
 demo-warmup:
 	DURATION=600 bash scripts/demo_traffic.sh
+
+# Share bundles through a GitHub Release (models/ is not in git): scripts/model_release.sh
+model-pack:
+	VERSIONS="$(or $(VERSIONS),v5 v1)" bash scripts/model_release.sh pack
+
+model-install:
+	bash scripts/model_release.sh install
 
 switch:
 	bash scripts/switch_model.sh $(VERSION)

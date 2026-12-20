@@ -19,3 +19,4 @@ data/incoming/
 .env.prev
 .deploy.lock/
 reports/error_analysis_oof.npz
+dist/

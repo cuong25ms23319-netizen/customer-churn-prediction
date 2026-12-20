@@ -34,6 +34,12 @@ make setup data train up smoke        # trains v5: E00-E04 and E07 (production)
 make train VERSION=v1 MODEL=xgb       # optional: the XGBoost bundle used for rollback
 ```
 
+Or skip training and use the published bundles (`models/` is not in git): download
+`churn-model-v5.tar.gz` and `churn-model-v1.tar.gz` from the GitHub release `models-v5` into
+`dist/`, then `make model-install` (checks them against `deploy/model-release.sha256` and unpacks
+them into `models/`) and `make up`. After training a new bundle, `make model-pack` builds the
+archives and the checksum file for the next release.
+
 `make train` does not need TabICL: the teacher's scores for the train split are committed in
 `splits/teacher_tabicl_split_v1.json`. To recompute them, see `scripts/distill_teacher.py`.
 

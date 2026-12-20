@@ -275,6 +275,10 @@ cp .env.example .env
 make setup data train up smoke
 ```
 
+Không muốn huấn luyện lại thì tải hai file `churn-model-v5.tar.gz` và `churn-model-v1.tar.gz` từ
+GitHub release `models-v5` vào thư mục `dist/`, rồi chạy `make model-install` (kiểm tra mã SHA-256
+và giải nén vào `models/`) và `make up`.
+
 API và trang `/ui` ở `localhost:8000`, MLflow `:5001`, Prometheus `:9090`, Grafana `:3000`, Alertmanager
 `:9093`. Lệnh khác: `make test`, `make retrain FORCE=1`, `make switch VERSION=v1`,
 `make promote MV=<n>`.
