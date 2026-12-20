@@ -8,7 +8,7 @@ PROM_IMAGE := prom/prometheus:v3.16.0
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
-.PHONY: setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
+.PHONY: error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance supcon-kd finetune-report survival
 
@@ -90,6 +90,12 @@ supcon-kd:
 # Class imbalance study on the CV folds (needs reports/distillation_teacher_cv.npz).
 imbalance:
 	$(BIN)/python scripts/imbalance_study.py
+
+# Why every model stops near AP 0.67: error overlap, segments, learning curves, call budgets.
+error-analysis:
+	$(BIN)/python scripts/error_analysis.py predict
+	$(BIN)/python scripts/error_analysis.py curves
+	$(BIN)/python scripts/error_analysis.py report
 
 # Optional: fine-tuned TabICL as the teacher. The slow teacher stage is in the script docstring.
 finetune-report:

@@ -1,8 +1,8 @@
 # Customer Churn Prediction & Retention: giải pháp cuối cùng
 
 DDM501 – AI in Production, Topic 3. Cập nhật 2026-12-19. Tài liệu này tự đọc được, không cần mở
-file khác. Mọi con số lấy từ `README.md`, `docs/MODEL_CARD.md` và thư mục `reports/`. Bản đề xuất
-ban đầu (trước khi làm) nằm ở `docs/SOLUTION_PROPOSAL.md`.
+file khác. Mọi con số lấy từ `README.md`, `docs/MODEL_CARD.md` và thư mục `reports/`. File này
+thay cho bản đề xuất ban đầu (29/11/2026, còn trong lịch sử git).
 
 ## 1. Tóm tắt
 
@@ -27,6 +27,22 @@ trải. Hệ thống chỉ gợi ý; con người quyết định. Nó không t�
 | Nhân viên chăm sóc | Xem danh sách khách theo điểm rủi ro, lý do và hành động gợi ý (trang `/ui`) |
 | ML engineer | Huấn luyện, so sánh model, theo dõi thí nghiệm trên MLflow |
 | Người vận hành | Xem dashboard, nhận cảnh báo, đổi hoặc quay về phiên bản model |
+
+### Chỉ tiêu đề ra ban đầu và kết quả
+
+| Chỉ tiêu đề ra | Kết quả |
+| --- | --- |
+| AP ≥ 0,60 | 0,672 (v5, cross-validation) |
+| ROC-AUC ≥ 0,82 | 0,852 (v5, cross-validation) |
+| Recall ≥ 0,70 với precision ≥ 0,50 | 0,700 và 0,594 (v5, validation) |
+| Lift ở 10% khách điểm cao nhất ≥ 2,5 | 2,74 (v5, validation); 2,96 (XGBoost v1, test) |
+| Brier ≤ 0,14 sau hiệu chỉnh | 0,139 (XGBoost v1, test); v5 chưa chấm trên test |
+| `/predict` p95 < 100 ms | Khoảng 92 ms (v5) |
+| Đầu vào sai trả 422 | Có, có test |
+| 2 cảnh báo demo được | 6 cảnh báo; `ApiDown` đã demo có tin nhắn |
+
+So với kế hoạch ban đầu, nhóm làm thêm: model deep learning làm production (kế hoạch chỉ so sánh
+rồi chọn theo số liệu), huấn luyện lại định kỳ, theo dõi drift, hộp thư cảnh báo và trang `/ui`.
 
 ## 3. Dữ liệu
 
@@ -96,7 +112,28 @@ v1: AP 0,659 [0,601; 0,714], ROC-AUC 0,837, recall 0,736, precision 0,528, lift@
 | Supervised contrastive + distillation (9 biến thể) | AP tốt nhất 0,672, bằng v5; mục tiêu 0,680 không đạt |
 | Thêm mạng vào nhóm | 1 mạng 0,6716; 2 mạng 0,6724; 5 mạng 0,6722. Sau 2 mạng không tăng nữa |
 
-### 4.4 Lệch lớp (26,5% churn)
+### 4.4 Vì sao mọi model dừng quanh AP 0,67
+
+Phân tích trên cùng 10 fold, 5 model (`make error-analysis`, `reports/error_analysis.md`):
+
+- **Các model xếp hạng khách gần như giống nhau.** XGBoost đã tune và v5 có tương quan xếp hạng
+  0,99 và trùng 89% khách trong top 10%.
+- **Các model sai trên cùng những khách.** 15,9% khách bị cả 5 model đoán sai, trong khi model tốt
+  nhất sai 19,6%. Chỉ 8,2% khách là model này sai mà model kia đúng, nên trộn model không giúp gì.
+- **Có khách churn trông giống khách ở lại.** 32% khách churn không model nào gắn cờ. Khách hợp
+  đồng 1–2 năm gần như không bao giờ được gắn cờ, dù 174 trong 1.589 khách churn thuộc nhóm này.
+- **Thêm dữ liệu cùng loại giúp ít.** Tăng dữ liệu train gấp 5 (813 lên 4.069 khách), AP chỉ tăng
+  0,017–0,026. Từ 60% lên 100% dữ liệu, AP đổi +0,004 (logistic regression), −0,001 (XGBoost),
+  +0,006 (MLP-PLR).
+- **Với danh sách gọi, chọn model nào cũng vậy.** Gọi top 10% (120 khách mỗi fold), v5 tìm được
+  91,5 khách churn, XGBoost 91,4, logistic regression 90,6. Chênh lệch v5 so với XGBoost là
+  +0,1 [−5,2; +5,4].
+
+Các kết quả này cho thấy giới hạn nằm ở 17 trường đầu vào nhiều hơn là ở model. Đây là diễn giải
+từ bằng chứng, không phải chứng minh có trần: dữ liệu về lượng dùng, khiếu nại hay thay đổi giá
+có thể thay đổi kết luận.
+
+### 4.5 Lệch lớp (26,5% churn)
 
 Thí nghiệm trên 10 fold, MLP-PLR × 3 seed (`reports/imbalance.md`):
 

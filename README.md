@@ -107,6 +107,7 @@ Interactive system diagram (open in a browser; click a component or a flow):
 │   ├── oneclass_contrastive.py  one-class + contrastive research (CV, no test)
 │   ├── distill_teacher.py  TabICL out-of-fold scores for the train split (needs `tabicl`)
 │   ├── distill_benchmark.py  E07 vs XGBoost on 10 CV folds, with fair baselines
+│   ├── error_analysis.py   error overlap, segments, learning curves, call budgets (CV)
 │   ├── build_dashboard.py  generate the Grafana dashboard JSON
 │   ├── score_portfolio.py  score every customer through the API (dashboard business row)
 │   ├── load_test.py        p95 latency check
@@ -122,7 +123,7 @@ Interactive system diagram (open in a browser; click a component or a flow):
 ├── reports/                experiment tables, metrics, fairness, load test, figures
 ├── notebooks/              churn_story.ipynb, the data story
 ├── docs/
-│   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION.md, SOLUTION_PROPOSAL.md, ALERT_RUNBOOK.md
+│   ├── MODEL_CARD.md, RELEASES.md, DEMO_SCRIPT.md, SOLUTION.md, ALERT_RUNBOOK.md
 │   ├── evidence/           Grafana screenshots used in this README
 │   └── presentation/       slides, speaker transcript, MLflow flow diagrams, Q&A
 ├── .github/workflows/      ci.yml (lint, tests, image smoke), release.yml (publish image),
