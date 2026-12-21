@@ -11,7 +11,6 @@ lý do model đưa ra và một hành động gợi ý cho nhân viên chăm só
 Compose, có giám sát, cảnh báo, CI/CD, huấn luyện lại định kỳ và quay về bản cũ.
 
 - **Model production (v5):** 5 mạng neuron MLP-PLR học lại từ TabICL (knowledge distillation).
-  Đây là deep learning, theo yêu cầu của môn học.
 - **Chất lượng:** ROC-AUC 0,852 và AP 0,672 trên 10 fold cross-validation, ngang XGBoost đã tune
   (0,850 và 0,668). Chênh lệch nằm trong sai số, nên kết luận là "ngang", không phải "hơn".
 - **Bản dự phòng:** XGBoost v1, đổi về bằng một lệnh.

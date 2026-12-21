@@ -102,8 +102,6 @@ E00 trong code là `DummyClassifier(strategy="prior")`: luôn trả tỉ lệ ch
 E07: năm mạng MLP có embedding tuần hoàn cho cột số (MLP-PLR), học theo điểm của TabICL, rồi lấy
 trung bình. Lý do chọn:
 
-- Môn học yêu cầu deep learning. Cả thầy (TabICL, transformer học sẵn) và trò (MLP-PLR) đều là
-  mạng nơ-ron.
 - Trên 10 fold cross-validation, E07 có AP cao nhất trong các model phục vụ được (0,672) và
   ROC-AUC 0,852.
 - Phục vụ nhanh: load test p95 khoảng 92 ms, đạt mục tiêu dưới 100 ms.
@@ -134,7 +132,8 @@ Ngang, và nhỉnh hơn một chút về trung bình. Nhóm không khẳng đị
   E07 chỉ thắng 5 đến 7 trên 10 fold. Nhóm đã sửa lại kết luận.
 - **Distillation đóng góp bao nhiêu?** Khoảng +0,006 AP so với cùng mạng đó học từ nhãn 0/1.
 - **Có cần mạng nơ-ron mới được như vậy không?** Không. Một XGBoost học theo điểm của TabICL cũng
-  đạt 0,672. Phần hơn đến từ nhãn mềm của model thầy. Nhóm chọn mạng nơ-ron vì yêu cầu môn học.
+  đạt 0,672. Phần hơn đến từ nhãn mềm của model thầy. Hai bản ngang nhau; nhóm giữ bản mạng nơ-ron
+  vì nó là bản đã được đóng gói, kiểm thử và đo độ trễ đầy đủ.
 - **FT-Transformer tự huấn luyện sao lại thua?** Mỗi fold chỉ có khoảng 4.000 khách để học, quá
   ít cho attention. TabICL cùng họ kiến trúc nhưng đã học trước trên rất nhiều bảng dữ liệu giả lập.
 - **Sao không phục vụ thẳng TabICL?** Mỗi lần dự đoán nó phải đọc lại cả tập train, mất hàng giây
