@@ -24,7 +24,7 @@ và hiện cảnh báo ở cổng 9093 nhưng không gửi tin. Token là bí m�
 
 | Cảnh báo | Kêu khi nào | Máy tự làm | Người cần làm |
 | --- | --- | --- | --- |
-| `ApiDown` (critical) | Prometheus không lấy được số liệu từ API trong 1 phút | Không | Xem log, bật lại API |
+| `ApiDown` (critical) | Prometheus không lấy được số liệu từ API trong 15 giây | Không | Xem log, bật lại API |
 | `HighErrorRate` (warning) | Hơn 1% request `/predict` và `/explain` lỗi 5xx, kéo dài 1 phút | Không | Xem log; nếu lỗi bắt đầu sau khi đổi model thì quay về model cũ |
 | `FeatureDrift` (warning) | PSI của một cột đầu vào > 0,2 trong 2 phút | Không | Tìm cột bị lệch ở bảng Drift. Lỗi nhập liệu thì sửa nguồn; thay đổi thật thì thu thập dữ liệu có nhãn rồi huấn luyện lại |
 | `ScoreDrift` (warning) | PSI của điểm churn so với tập val > 0,2 trong 2 phút | Không | Xem `FeatureDrift` có kêu cùng không và model có vừa đổi không; tạm xem lại danh sách khách rủi ro cao bằng tay |
@@ -68,4 +68,4 @@ make deploy-once                     # chạy lại deploy agent một lần
 - Tin Telegram cần mạng ra ngoài; mất mạng thì cảnh báo vẫn hiện ở cổng 9093. Thời gian gộp nhóm
   (5 giây, 30 giây) là giá trị demo.
 - Chưa có cảnh báo độ trễ.
-- Cửa sổ 1 phút và 15 phút là giá trị demo. Chạy thật nên dùng 5 phút cho API và từ 1 giờ cho drift.
+- Cửa sổ 15 giây (ApiDown), 1 phút và 15 phút là giá trị demo. Chạy thật nên dùng 1–5 phút cho API và từ 1 giờ cho drift.

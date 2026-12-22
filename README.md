@@ -275,7 +275,7 @@ no CUDA wheels.
 
 - Metrics: `http_requests_total{route,method,status}`, `http_request_duration_seconds`,
   `churn_score`, `churn_predictions_total{risk_level,model_version}`, `model_info{model_version}`.
-- Alerts (Prometheus evaluates, Grafana only displays `ALERTS`): `ApiDown` (`up == 0` for 1m),
+- Alerts (Prometheus evaluates, Grafana only displays `ALERTS`): `ApiDown` (`up == 0` for 15s, API scraped every 5s),
   `HighErrorRate` (5xx ratio on `/predict` + `/explain` > 1% for 1m), `FeatureDrift` / `ScoreDrift`
   (PSI > 0.2 vs the training reference, 15m window, at least 100 requests), `RetrainFailed`,
   `DeployFailed`. Rules are unit-tested with `promtool test rules` (`make promtest`, CI).

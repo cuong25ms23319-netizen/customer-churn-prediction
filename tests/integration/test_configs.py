@@ -13,7 +13,9 @@ def _yaml(path):
 
 def test_prometheus_and_alerts():
     prom = _yaml("monitoring/prometheus/prometheus.yml")
-    assert prom["global"] == {"scrape_interval": "15s", "evaluation_interval": "15s"}
+    assert prom["global"] == {"scrape_interval": "15s", "evaluation_interval": "5s"}
+    api_job = next(j for j in prom["scrape_configs"] if j["job_name"] == "churn-api")
+    assert api_job["scrape_interval"] == "5s"  # demo value: ApiDown reaches Telegram in ~25 s
     assert prom["rule_files"] == ["/etc/prometheus/alerts.yml"]
     jobs = {j["job_name"]: j["static_configs"][0]["targets"] for j in prom["scrape_configs"]}
     assert jobs == {"churn-api": ["api:8000"], "churn-ops": ["ops-exporter:9101"]}
@@ -31,7 +33,8 @@ def test_prometheus_and_alerts():
         "RetrainFailed",
         "DeployFailed",
     }
-    assert rules["ApiDown"]["for"] == rules["HighErrorRate"]["for"] == "1m"
+    assert rules["ApiDown"]["for"] == "15s"
+    assert rules["HighErrorRate"]["for"] == "1m"
     assert "/predict|/explain" in rules["HighErrorRate"]["expr"]
     assert "churn:feature_psi:15m" in records
     assert "churn:feature_psi:15m" in rules["FeatureDrift"]["expr"]

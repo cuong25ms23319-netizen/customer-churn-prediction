@@ -1,6 +1,6 @@
 global:
   scrape_interval: 15s
-  evaluation_interval: 15s
+  evaluation_interval: 5s   # demo value; 15s-1m in production
 
 # Alerts go to Alertmanager, which sends them to Telegram (monitoring/alertmanager/).
 alerting:
@@ -13,6 +13,7 @@ rule_files:
 
 scrape_configs:
   - job_name: churn-api
+    scrape_interval: 5s   # demo value, so ApiDown fires within about 25 s
     metrics_path: /metrics
     static_configs:
       - targets: ["api:8000"]

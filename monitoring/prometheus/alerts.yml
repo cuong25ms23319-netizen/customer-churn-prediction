@@ -4,7 +4,7 @@ groups:
     rules:
       - alert: ApiDown
         expr: up{job="churn-api"} == 0
-        for: 1m
+        for: 15s   # demo value; use 1m-5m in production
         labels: {severity: critical}
         annotations: {summary: churn-api target is down}
       - alert: HighErrorRate

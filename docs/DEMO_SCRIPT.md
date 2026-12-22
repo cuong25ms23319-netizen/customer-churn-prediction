@@ -25,7 +25,7 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | 2 | Explain | Open http://localhost:8000/ui, click the "Rủi ro cao" card, click the top customer, open "Thử thay đổi", set Contract to One year, "Chấm lại" | list of 7,043 customers; score, action, SHAP waterfall; what-if shows the risk drop (7216-EWTRS with v5: 91% → 84%; with XGBoost v1: 87% → 66%). `main_reason` is filled only by tree bundles | Swagger `POST /explain?top_k=5` |
 | 3 | Rollback | `make switch VERSION=v1` | `/ready` shows v1 (XGBoost); dashboard panel 6 shows v1; `/predict` now returns `main_reason` | `evidence/NN-switch-v2.png` |
 | 4 | Return | `make switch VERSION=v5` | `/ready` shows v5 (E07); row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
-| 5 | ApiDown | Open the Telegram group (web.telegram.org), then `docker compose stop api`, wait, `docker compose start api` | after about 80 s a Telegram message "ĐANG KÊU · API không phản hồi" with what to do; about a minute after the restart a "ĐÃ HẾT" message. `make alert-test` sends a test message within seconds. Without Telegram set up, show http://localhost:9093 | screenshot of the Telegram group |
+| 5 | ApiDown | Open the Telegram group (web.telegram.org), then `docker compose stop api`, wait, `docker compose start api` | after about 25 s a Telegram message "ĐANG KÊU · API không phản hồi" with what to do; 15-20 s after the restart a "ĐÃ HẾT" message. `make alert-test` sends a test message within seconds. Without Telegram set up, show http://localhost:9093 | screenshot of the Telegram group |
 | 6 | Drift | `make drift-demo MODE=drift` | FeatureDrift + ScoreDrift pending, then firing; "Drift & automation" row shows the moved fields | `evidence/grafana_drift_detected.jpg` |
 | 7 | Retrain (CT) | GitHub: Actions → retrain → Run workflow (self-hosted runner, `docs/CT_GITHUB_ACTIONS.md`). Without GitHub: `python scripts/make_incoming_sample.py && make retrain FORCE=1` | run page shows the gate table; new version registered as `challenger` in MLflow; `/ready` still shows v5 | `ops/status/retrain.json` |
 | 8 | Auto-deploy | `make promote MV=<n> REASON=...` then `DESIRED_FILE=deploy/production.env make deploy-once` | `/ready` shows the new champion; RELEASES row by deploy-agent | `evidence/grafana_auto_rollback.jpg` |
@@ -40,8 +40,8 @@ Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation mac
 
 | Event | Modelled | Measured |
 | --- | --- | --- |
-| ApiDown fires after `stop api` | ~75 s | 91 s |
-| ApiDown resolves after `start api` | – | 46 s |
+| ApiDown fires after `stop api` | ~25 s | 19 s at Alertmanager (+5 s group wait) |
+| ApiDown resolves after `start api` | – | 7 s at Alertmanager (message within 10 s more) |
 | HighErrorRate fires after switch to v9 (continuous traffic) | ~1m25 | 101 s |
 | HighErrorRate resolves after switch back | 40–60 s | 55 s |
 | Model switch v1 → v2 → v1 (`make switch`, incl. `/ready` check) | a few seconds | 7 s each |

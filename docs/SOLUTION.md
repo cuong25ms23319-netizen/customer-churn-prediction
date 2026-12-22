@@ -189,7 +189,7 @@ Thí nghiệm trên 10 fold, MLP-PLR × 3 seed (`reports/imbalance.md`):
 - **Tin nhắn:** Prometheus gửi cảnh báo tới Alertmanager, Alertmanager gửi tin vào một nhóm
   Telegram: một tin khi cảnh báo bắt đầu và một tin khi hết, kèm việc cần làm. Token của bot nằm
   trong `.env`, không lên git; khi chưa đặt token, cảnh báo chỉ hiện ở cổng 9093. Đã thử: tắt API
-  thì cảnh báo `ApiDown` tới Alertmanager sau khoảng 80 giây.
+  thì cảnh báo `ApiDown` tới Alertmanager sau khoảng 20 giây (giá trị demo: Prometheus đợi 15 giây).
 - Cảnh báo chỉ báo. Người vận hành xử lý theo `docs/ALERT_RUNBOOK.md`.
 
 ### 6.2 CI/CD
