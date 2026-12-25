@@ -20,3 +20,6 @@ data/incoming/
 .deploy.lock/
 reports/error_analysis_oof.npz
 dist/
+
+# teacher scores extended by a retrain (rebuilt each run)
+splits/teacher_tabicl_retrain.json

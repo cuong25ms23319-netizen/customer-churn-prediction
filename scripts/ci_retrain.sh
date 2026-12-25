@@ -49,6 +49,8 @@ rows = [
     ("AP on validation, champion", s.get("ap_champion")),
     ("Senior FPR gap, new model", s.get("fpr_gap_new")),
     ("Senior FPR gap, champion", s.get("fpr_gap_champion")),
+    ("Teacher (TabICL): new customers scored", s.get("teacher_scored")),
+    ("Teacher time, seconds", s.get("teacher_seconds")),
     ("Data", s.get("data")),
 ]
 rows = [(k, v) for k, v in rows if v is not None]

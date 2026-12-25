@@ -206,7 +206,9 @@ Test gồm 5 nhóm: unit, data, model, integration, ops. Chạy cục bộ toàn
 ### 6.3 Huấn luyện lại (continuous training)
 
 1. Dữ liệu mới có nhãn được đặt vào `data/incoming/`.
-2. Job chạy theo lịch hoặc bằng `make retrain`, huấn luyện lại trên dữ liệu cũ cộng mới.
+2. Job chạy theo lịch hoặc bằng `make retrain`, huấn luyện lại trên dữ liệu cũ cộng mới. Job chỉ
+   huấn luyện v5 (E07): thầy TabICL chấm điểm các khách mới, dùng các khách đã có điểm làm ngữ
+   cảnh, rồi năm mạng trò học lại từ đầu. Khoảng 50 giây, trong đó thầy khoảng 30 giây.
 3. Model mới phải qua cổng chất lượng so với model đang chạy, trên cùng tập validation mới: AP
    không thấp hơn quá một biên cho phép, chênh lệch tỉ lệ báo nhầm giữa khách cao tuổi và khách
    khác không tăng quá biên cho phép, và các dòng mẫu cố định cho kết quả đúng.
@@ -214,9 +216,9 @@ Test gồm 5 nhóm: unit, data, model, integration, ops. Chạy cục bộ toàn
    chạy `make promote` để duyệt.
 5. Hỏng hoặc không qua cổng thì cảnh báo `RetrainFailed` kêu, model đang chạy giữ nguyên.
 
-Giới hạn: khi dữ liệu mới nhiều (điểm của thầy phủ dưới 90% số dòng train), job bỏ qua v5 và
-huấn luyện XGBoost, vì tính lại điểm TabICL là bước thủ công. Workflow `retrain.yml` chưa chạy
-trên GitHub vì chưa cài runner; phần script đã chạy thử trên máy và ra một challenger.
+Workflow `retrain.yml` đã chạy trên GitHub qua self-hosted runner (máy của nhóm) và ra challenger.
+Giới hạn: khách cũ giữ điểm thầy chấm lúc đầu, chỉ khách mới được chấm lại; dữ liệu demo là khách
+mô phỏng từ tập train.
 
 ### 6.4 Quay về bản cũ
 

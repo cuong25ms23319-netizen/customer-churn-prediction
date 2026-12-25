@@ -187,9 +187,9 @@ XGBoost `v1` stays as the baseline and the rollback target (`make switch VERSION
 
 Champion rule: `--model auto` exports the experiment named in `configs/train.yaml`
 (`selection.production: E07`), which the CV study above decided. When the teacher scores are
-missing or cover under 90% of the training rows (for example after a retrain with many new
-customers), E07 is skipped and the older rule applies: best validation AP, simplest model within
-0.01. `v5` threshold: 0.366. Earlier deep learning benchmark (FT-Transformer, TabM, TabPFN v2):
+missing or cover under 90% of the training rows, E07 is skipped and the older rule applies: best
+validation AP, simplest model within 0.01. A retrain (`make retrain`) trains E07 only: TabICL
+first scores the new training customers (`src/churn/teacher.py`), so coverage stays at 100%. `v5` threshold: 0.366. Earlier deep learning benchmark (FT-Transformer, TabM, TabPFN v2):
 `make dl-research`, `reports/dl_research.md`.
 
 Test split (n = 1057), evaluated once on 2026-12-05 (`make evaluate-test VERSION=v1`,

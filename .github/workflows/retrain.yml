@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       sample_rows:
-        description: Demo only. Write this many simulated new customers first (0 = use data/incoming as it is). Keep it near 500 so E07 still has teacher scores for 90% of the training rows
+        description: Demo only. Write this many simulated new customers first (0 = use data/incoming as it is).
         default: "500"
       seed:
         description: Demo only. Seed for the simulated customers (12 passes the gate, 11 is rejected on the senior FPR gap; empty = run number)

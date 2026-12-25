@@ -59,7 +59,8 @@ def workspace(tmp_path, monkeypatch, schema):
     cfg = yaml.safe_load((REPO_ROOT / "configs/fixture.yaml").read_text())
     cfg["data"]["csv"] = str(csv)
     cfg["split"]["path"] = str(split_path)
-    cfg["retrain"] = {"incoming_dir": str(tmp_path / "incoming")}
+    # the fixture config has no teacher: train the plain baselines here (E07 is tested below)
+    cfg["retrain"] = {"incoming_dir": str(tmp_path / "incoming"), "model": "auto"}
     (tmp_path / "incoming").mkdir()
     config = tmp_path / "train.yaml"
     config.write_text(yaml.safe_dump(cfg))
@@ -117,3 +118,30 @@ def test_invalid_incoming_file_fails_cleanly(workspace):
     (ws / "incoming" / "broken.csv").write_text("customerID,foo\nX,1\n")
     assert retrain.run(config, use_registry=False) == 1
     assert ops_status.read_status("retrain")["status"] == ops_status.FAILED
+
+
+def test_teacher_scores_only_new_customers(tmp_path, synthetic_split, schema):
+    import json
+
+    from churn.teacher import extend_teacher
+
+    train, _, _ = synthetic_split
+    old = train.iloc[:-20]
+    teacher = {"teacher": "fake", "note": "oof", "logit": {i: 0.5 for i in old["customerID"]}}
+    seen = {}
+
+    def fake_scorer(context, rows, schema):
+        seen["context"], seen["rows"] = set(context["customerID"]), set(rows["customerID"])
+        return [-1.0] * len(rows)
+
+    path, numbers = extend_teacher(teacher, train, schema, tmp_path / "t.json", fake_scorer)
+    new_ids = set(train["customerID"].iloc[-20:])
+    assert seen["rows"] == new_ids and not (seen["context"] & new_ids)  # never its own label
+    assert numbers["teacher_scored"] == 20
+    logit = json.loads(path.read_text())["logit"]
+    assert len(logit) == len(train) and all(logit[i] == -1.0 for i in new_ids)
+    # nothing new: no file, nothing scored
+    assert extend_teacher({"logit": logit}, train, schema, tmp_path / "u.json", fake_scorer) == (
+        None,
+        {"teacher_scored": 0},
+    )

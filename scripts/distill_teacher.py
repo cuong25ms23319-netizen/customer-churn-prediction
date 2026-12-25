@@ -12,6 +12,7 @@ Needs `tabicl`, which the serving image and requirements.txt do not install:
     /tmp/fm/bin/python scripts/distill_teacher.py        # about 5 minutes on CPU
 
 Output: splits/teacher_tabicl_<split id>.json (committed, so `make train` needs no tabicl).
+A retrain scores only the customers it adds (churn.teacher.extend_teacher).
 """
 
 from __future__ import annotations
@@ -41,21 +42,15 @@ def main() -> None:
 
     from churn.config import load_config, load_schema
     from churn.data import clean, load_raw, load_split
-    from churn.features import CATEGORICAL, ENGINEERED, NUMERIC_RAW, to_model_frame
+    from churn.teacher import encode
 
     torch.set_num_threads(4)
     cfg = load_config(REPO / "configs/train.yaml")
     schema = load_schema(REPO / "configs/schema.yaml")
     df = clean(load_raw(REPO / cfg["data"]["csv"]))
     train, _val, _test = load_split(df, REPO / cfg["split"]["path"])  # teacher sees train only
-    frame = to_model_frame(train)
     y = train["y"].to_numpy().astype(int)
-    num = frame[NUMERIC_RAW + ENGINEERED].to_numpy(float)
-    codes = [
-        frame[c].map({v: i for i, v in enumerate(schema["categorical"][c])}).to_numpy(float)
-        for c in CATEGORICAL
-    ]
-    A = np.hstack([num, np.stack(codes, 1)])
+    A = encode(train, schema)
     oof = np.zeros(len(y))
     folds = StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED).split(A, y)
     for k, (fit_i, score_i) in enumerate(folds):

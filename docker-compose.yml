@@ -88,11 +88,14 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MODELS_ROOT: /models
       GIT_PYTHON_REFRESH: quiet  # no git in the image; the bundle records GIT_SHA instead
+      # TabICL checkpoint (110 MB), shared with the host so it is downloaded at most once
+      HF_HOME: /hf
     volumes:
       - ./models:/models
       - ./data:/app/data
       - ./reports:/app/reports
       - ./splits:/app/splits
+      - ${HF_CACHE:-${HOME}/.cache/huggingface}:/hf
       - ./ops/status:/app/ops/status
     depends_on:
       mlflow:
@@ -108,12 +111,15 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MODELS_ROOT: /models
       GIT_PYTHON_REFRESH: quiet  # no git in the image; the bundle records GIT_SHA instead
+      # TabICL checkpoint (110 MB), shared with the host so it is downloaded at most once
+      HF_HOME: /hf
       RETRAIN_INTERVAL_SECONDS: ${RETRAIN_INTERVAL_SECONDS:-0}
     volumes:
       - ./models:/models
       - ./data:/app/data
       - ./reports:/app/reports
       - ./splits:/app/splits
+      - ${HF_CACHE:-${HOME}/.cache/huggingface}:/hf
       - ./ops/status:/app/ops/status
     restart: unless-stopped
     depends_on:

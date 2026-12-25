@@ -36,8 +36,8 @@ GitHub: **Actions → retrain → Run workflow**.
 
 | Input | Meaning |
 | --- | --- |
-| `sample_rows` | Demo only: write this many simulated new customers first (default 500). `0` uses `data/incoming/` as it is. Keep it near 500: E07 needs teacher scores for 90% of the training rows, and 700 new rows drop that to 89%, so E07 is skipped. |
-| `seed` | Demo only: seed for the simulated customers (default 12). Measured on 2026-12-25: seed 12 passes the gate (E07, AP 0.673 vs champion 0.668); seed 11 is rejected on the senior FPR gap. Empty uses the run number. |
+| `sample_rows` | Demo only: write this many simulated new customers first (default 500). `0` uses `data/incoming/` as it is. |
+| `seed` | Demo only: seed for the simulated customers (default 12). Measured on 2026-12-25 (E07 only, teacher scores the new customers, about 50 s per run): seed 12 passes the gate (AP 0.668 vs champion 0.668); seed 11 is rejected on the senior FPR gap (0.248 > 0.193 + 0.05). Empty uses the run number. |
 | `force` | Train even when `data/incoming/` has not changed since the last run. |
 
 The run page shows the result table (new AP against the champion's, senior FPR gap, rows added).
@@ -62,5 +62,6 @@ The same steps run without GitHub: `CHURN_HOME=$PWD bash scripts/ci_retrain.sh c
   (`make retrainer`) covers the same schedule without GitHub.
 - The demo's new customers are copies of training rows under new IDs, so the gate's AP on the
   merged validation set is optimistic. Real new data would not have this problem.
-- With many new rows (teacher coverage under 90%) E07 is skipped, because the TabICL teacher's
-  scores are not recomputed by this job; the challenger is then the best of E01–E04.
+- The job trains E07 only. The TabICL teacher scores just the new training customers, with the
+  customers it already scored as context (about 30 s for 500 to 600 customers, 2.4 GB of memory;
+  the checkpoint comes from the host's `~/.cache/huggingface`, mounted into the container).

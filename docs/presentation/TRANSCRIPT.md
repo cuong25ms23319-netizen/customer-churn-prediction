@@ -355,7 +355,7 @@ Phần tự động hoá gồm ba luồng, đọc từ trên xuống. Khung cam 
 
 CI: mỗi lần push, code được kiểm tra và test, sau đó mới tạo image. CD: agent đọc trạng thái mong muốn trên GitHub mỗi 5 phút, áp dụng, và tự quay lại nếu lỗi.
 
-CT: sáng thứ Hai hằng tuần, hoặc khi bấm chạy workflow retrain trên GitHub Actions, nếu có dữ liệu mới thì huấn luyện lại. Workflow chạy trên máy của nhóm qua self-hosted runner, vì MLflow nằm ở đó. Model mới phải không kém bản cũ quá 0,01 AP, không làm chênh lệch với khách cao tuổi tệ đi, và chấm đúng các dòng mẫu.
+CT: sáng thứ Hai hằng tuần, hoặc khi bấm chạy workflow retrain trên GitHub Actions, nếu có dữ liệu mới thì huấn luyện lại v5: thầy TabICL chấm điểm các khách mới, năm mạng trò học lại từ đầu, mất khoảng một phút. Workflow chạy trên máy của nhóm qua self-hosted runner, vì MLflow nằm ở đó. Model mới phải không kém bản cũ quá 0,01 AP, không làm chênh lệch với khách cao tuổi tệ đi, và chấm đúng các dòng mẫu.
 
 Drift: hệ thống so dữ liệu đang nhận với dữ liệu lúc huấn luyện, lệch quá mức thì cảnh báo.
 
@@ -366,6 +366,7 @@ Xin lưu ý: drift chỉ cảnh báo, không tự huấn luyện lại. Và mode
 - **Sao drift không tự kích hoạt retrain?** Drift có thể do lỗi dữ liệu, và huấn luyện lại trên dữ liệu lỗi còn tệ hơn. Hơn nữa phải có dữ liệu mới kèm nhãn thì huấn luyện lại mới có ích.
 - **PSI là gì?** Số đo độ lệch giữa hai phân phối. Dưới 0,1 là ổn, trên 0,2 thì cảnh báo.
 - **Chạy lúc mấy giờ?** 02:00 UTC thứ Hai, tức 9 giờ sáng giờ Việt Nam.
+- **Retrain có chạy lại thầy không?** Chỉ cho khách mới. Thầy dùng các khách đã có điểm làm ngữ cảnh để chấm khách mới, nên không thấy nhãn của chính khách đó. Khoảng 30 giây cho 500 đến 600 khách, rồi năm mạng trò học lại từ đầu. Các model so sánh khác (logistic, XGBoost, MLP) không train lại.
 
 ## Slide 20. Live demo (6 minutes)
 
@@ -389,7 +390,7 @@ Mở trang chăm sóc và chọn khách rủi ro cao nhất. Xem lý do, rồi t
 
 Nhóm muốn nói thẳng về hạn chế. Dữ liệu chỉ là một lần chụp, nên model nhận ra khách giống người đã rời đi, chứ chưa dự báo được họ rời trong bao nhiêu ngày. Hành động gợi ý chưa được chứng minh hiệu quả. Model nơ-ron E07 hơn XGBoost v1 trên cả 10 fold, nhưng mức hơn chưa có ý nghĩa thống kê và chưa có số trên tập test. Và sau khi triển khai, hệ thống chưa có nhãn thật để đo lại độ chính xác.
 
-Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm rủi ro cao rồi so với nửa còn lại. Sau đó là đưa bước chấm điểm của TabICL vào job huấn luyện lại hằng tuần, và thu nhãn thật để đo model sau triển khai.
+Bước tiếp theo quan trọng nhất là thử A/B: gọi một nửa nhóm rủi ro cao rồi so với nửa còn lại. Sau đó là đưa dữ liệu khách thật vào job huấn luyện lại thay cho dữ liệu mô phỏng, và thu nhãn thật để đo model sau triển khai.
 
 **Nếu được hỏi**
 

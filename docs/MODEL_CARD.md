@@ -42,7 +42,8 @@ used only for the fairness audit.
 - Selection: E07 is named as the production experiment in `configs/train.yaml`
   (`selection.production`), decided by the 10-fold CV study below. If its teacher scores are
   missing or cover under 90% of the training rows, the fallback rule is best validation AP on
-  raw logits, simplest model within 0.01 AP (LR < XGB < MLP). Platt scaling on validation logits; threshold = max F1 with recall >= 0.70 and
+  raw logits, simplest model within 0.01 AP (LR < XGB < MLP). A retrain trains E07 only, after
+  TabICL scores the new training customers, so its coverage stays at 100%. Platt scaling on validation logits; threshold = max F1 with recall >= 0.70 and
   precision >= 0.50.
 
 ## Validation results (v5 run, validation split, n = 1056)

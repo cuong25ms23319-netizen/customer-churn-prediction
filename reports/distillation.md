@@ -62,5 +62,7 @@ The 10 folds share training rows, so a plain standard error is too small. The in
   E07, and with 1,057 rows its interval (about +/- 0.06 AP) could not confirm a 0.005 gain.
 - `/predict` picks the action for neural bundles from fixed rules, not from per-request SHAP
   (PermutationExplainer takes about 0.1 s per customer); `/explain` still returns SHAP.
-- Retraining needs TabICL scores for the training rows (`scripts/distill_teacher.py`). When more
-  than 10% of the rows have no score, E07 is skipped and the pipeline falls back to E01-E04.
+- Retraining needs TabICL scores for the training rows. `scripts/distill_teacher.py` scores the
+  original split once (out-of-fold); since 2026-12-25 a retrain scores only the customers it adds,
+  with the already-scored customers as context (`src/churn/teacher.py`; 595 customers in 32 s,
+  about 2.4 GB). `make train` without a teacher file still skips E07 and falls back to E01-E04.

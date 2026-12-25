@@ -6,7 +6,9 @@
 2. Merge with the base data. The test split stays locked: incoming customers never enter it, and
    rows for customers already in the test split are dropped. New customers go to train or
    validation by a hash of their customerID (deterministic); known customers are updated in place.
-3. Train the next version (`v<N+1>`) with the normal pipeline.
+3. Train the next version (`v<N+1>`): E07 only (`retrain.model`, default `kd`). The TabICL
+   teacher first scores the new training customers (`churn.teacher.extend_teacher`), using the
+   customers it already scored as context, so every student row has a soft label.
 4. Quality gate against the current champion, both scored on the same new validation set:
    AP >= champion AP - `ap_margin`; SeniorCitizen FPR gap no worse than champion + `max_fpr_gap_
    increase`; golden rows pass (`load_bundle`). A rejected bundle is deleted.
@@ -44,6 +46,9 @@ DEFAULTS = {
     "val_share": 0.15,
     "ap_margin": 0.01,
     "max_fpr_gap_increase": 0.05,
+    # E07 only: the TabICL teacher scores the new training customers, the students learn them.
+    "model": "kd",
+    "teacher_out": "splits/teacher_tabicl_retrain.json",
 }
 VERSION_RE = re.compile(r"^v(\d+)$")
 
@@ -236,8 +241,11 @@ def run(config: Path, force: bool = False, use_registry: bool | None = None) -> 
                 s["val_share"],
             )
         log.info("data: %s; train %d, val %d", counts, len(train_df), len(val_df))
+        if s["model"] == "kd":
+            cfg, teacher_numbers = _teacher_for_new_customers(train_df, cfg, schema, s)
+            numbers |= teacher_numbers
         version = next_version(models_root, _registered_versions(use_registry))
-        out = train_and_package(train_df, val_df, cfg, schema, version, models_root, "auto")
+        out = train_and_package(train_df, val_df, cfg, schema, version, models_root, s["model"])
         new_bundle = load_bundle(out.path, schema)  # contract + golden rows
         champion = _champion_bundle(models_root, use_registry)
         gate = quality_gate(new_bundle, champion, val_df, s)
@@ -257,7 +265,7 @@ def run(config: Path, force: bool = False, use_registry: bool | None = None) -> 
         detail = f"{version} ready for review (AP {gate.ap_new:.3f}"
         detail += ")" if gate.ap_champion is None else f" vs champion {gate.ap_champion:.3f})"
         if use_registry:
-            mv_version = _log_and_register(out, cfg)
+            mv_version = _log_and_register(out, cfg, s["model"])
             numbers["registry_version"] = mv_version
             detail = f"{version} = registry v{mv_version}, challenger" + detail[len(version) :]
         ops_status.write_status("retrain", ops_status.OK, detail, numbers)
@@ -269,7 +277,7 @@ def run(config: Path, force: bool = False, use_registry: bool | None = None) -> 
         )
         print(f"rejected {version}: {exc}", file=sys.stderr)
         return 3
-    except (DataValidationError, ev.GateError, KeyError, ValueError, OSError) as exc:
+    except (DataValidationError, ev.GateError, KeyError, ValueError, OSError, ImportError) as exc:
         if version and (models_root / version).exists():
             shutil.rmtree(models_root / version, ignore_errors=True)
         ops_status.write_status(
@@ -279,13 +287,31 @@ def run(config: Path, force: bool = False, use_registry: bool | None = None) -> 
         return 1
 
 
-def _log_and_register(out, cfg: dict) -> str:
+def _teacher_for_new_customers(train_df, cfg: dict, schema: dict, s: dict) -> tuple[dict, dict]:
+    """Extend the teacher file with the new training customers; point E07 at the result."""
+    from churn.config import REPO_ROOT
+    from churn.teacher import extend_teacher
+    from churn.train import TeacherError, load_teacher
+
+    teacher = load_teacher(cfg)
+    if teacher is None:
+        raise TeacherError("no teacher file: run scripts/distill_teacher.py (see its docstring)")
+    out_path = Path(s["teacher_out"])
+    if not out_path.is_absolute():
+        out_path = REPO_ROOT / out_path
+    path, numbers = extend_teacher(teacher, train_df, schema, out_path)
+    if path is not None:
+        cfg = cfg | {"kd": cfg["kd"] | {"teacher_path": str(path)}}
+    return cfg, numbers
+
+
+def _log_and_register(out, cfg: dict, model: str) -> str:
     import mlflow
 
     from churn import registry
     from churn.train import _log_mlflow
 
-    run_id = _log_mlflow(out, cfg, "auto")
+    run_id = _log_mlflow(out, cfg, model)
     meta_path = out.path / "metadata.json"
     meta = json.loads(meta_path.read_text())
     meta["mlflow_run_id"] = run_id

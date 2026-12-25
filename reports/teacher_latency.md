@@ -17,6 +17,11 @@ AP is from `reports/distillation.md`. Peak memory is the whole Python process (d
 and model). Times are model calls only; the full `/predict` request, with validation, SHAP reasons
 and logging, has p95 91.6 ms for v5 (`reports/load_test.md`).
 
+The teacher ran with TabICL's default settings (`batch_size=8`). With `batch_size=1` its scores are
+the same and peak memory drops to about 2.4 GB; the retrain job uses that setting, and scores 595
+new customers in 32 s inside Docker (`src/churn/teacher.py`). It does not make a single customer
+faster, which is what the API needs.
+
 ## What this shows
 
 1. With one thread, the teacher needs about 37 s per customer at p95, about 6,000 times the

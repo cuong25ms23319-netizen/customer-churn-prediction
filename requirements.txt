@@ -15,3 +15,5 @@ torch==2.15.0+cpu ; sys_platform == "linux"
 torch==2.15.0 ; sys_platform != "linux"
 xgboost-cpu==3.2.0 ; sys_platform == "linux"
 xgboost==3.2.0 ; sys_platform != "linux"
+# TabICL teacher for E07: scores new customers during a retrain (not used to serve)
+tabicl==2.2.1
