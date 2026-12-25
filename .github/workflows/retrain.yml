@@ -12,8 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       sample_rows:
-        description: Demo only. Write this many simulated new customers first (0 = use data/incoming as it is)
-        default: "700"
+        description: Demo only. Write this many simulated new customers first (0 = use data/incoming as it is). Keep it near 500 so E07 still has teacher scores for 90% of the training rows
+        default: "500"
+      seed:
+        description: Demo only. Seed for the simulated customers (12 passes the gate, 11 is rejected on the senior FPR gap; empty = run number)
+        default: "12"
       force:
         description: Train even when data/incoming has not changed
         type: boolean
@@ -36,6 +39,7 @@ jobs:
       # Absolute path of the repository checkout that runs the Compose stack (repository variable).
       CHURN_HOME: ${{ vars.CHURN_HOME }}
       SAMPLE_ROWS: ${{ inputs.sample_rows || '0' }}
+      SEED: ${{ inputs.seed || '' }}
       FORCE: ${{ inputs.force && '1' || '' }}
       RUN_NUMBER: ${{ github.run_number }}
       EXPECTED_SHA: ${{ github.sha }}

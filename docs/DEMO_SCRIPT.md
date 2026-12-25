@@ -27,7 +27,7 @@ Prometheus `localhost:9090/alerts`, MLflow `localhost:5001`.
 | 4 | Return | `make switch VERSION=v5` | `/ready` shows v5 (E07); row in `docs/RELEASES.md` | `evidence/NN-rollback.png` |
 | 5 | ApiDown | Open the Telegram group (web.telegram.org), then `docker compose stop api`, wait, `docker compose start api` | after about 25 s a Telegram message "ĐANG KÊU · API không phản hồi" with what to do; 15-20 s after the restart a "ĐÃ HẾT" message. `make alert-test` sends a test message within seconds. Without Telegram set up, show http://localhost:9093 | screenshot of the Telegram group |
 | 6 | Drift | `make drift-demo MODE=drift` | FeatureDrift + ScoreDrift pending, then firing; "Drift & automation" row shows the moved fields | `evidence/grafana_drift_detected.jpg` |
-| 7 | Retrain (CT) | GitHub: Actions → retrain → Run workflow (self-hosted runner, `docs/CT_GITHUB_ACTIONS.md`). Without GitHub: `python scripts/make_incoming_sample.py && make retrain FORCE=1` | run page shows the gate table; new version registered as `challenger` in MLflow; `/ready` still shows v5 | `ops/status/retrain.json` |
+| 7 | Retrain (CT) | GitHub: Actions → retrain → Run workflow (self-hosted runner, `docs/CT_GITHUB_ACTIONS.md`). Without GitHub: `.venv/bin/python scripts/make_incoming_sample.py --n 500 --seed 12 && make retrain FORCE=1`. Use about 500 rows: E07 needs teacher scores for 90% of the training rows, and 700 new rows drop that to 89%, so E07 is skipped | run page shows the gate table; new version registered as `challenger` in MLflow; `/ready` still shows v5. With seed 11 the gate rejects the new model (senior FPR gap), which shows the gate at work and fires `RetrainFailed` | `ops/status/retrain.json` |
 | 8 | Auto-deploy | `make promote MV=<n> REASON=...` then `DESIRED_FILE=deploy/production.env make deploy-once` | `/ready` shows the new champion; RELEASES row by deploy-agent | `evidence/grafana_auto_rollback.jpg` |
 
 Q&A only: `bash scripts/demo_traffic.sh &` then `bash scripts/switch_model.sh v9 --allow-missing`
@@ -49,5 +49,6 @@ Prometheus `/api/v1/alerts` polled every 5 s. Re-measure on the presentation mac
 | FeatureDrift + ScoreDrift fire after 600 drifted requests (2026-12-05) | 15m window, for 2m | 125 s |
 | Normal traffic, 600 real rows: highest PSI | < 0.1 | 0.029 (score) |
 | `make retrain` on 700 new rows (train, gate, register) | – | 36 s; 45 s on 2026-12-19 through `scripts/ci_retrain.sh` (v6 = E02, AP 0.683 vs champion 0.676, challenger) |
+| `make retrain` on 500 new rows, E07 included | – | about 30 s on 2026-12-25: seed 11 rejected by the gate (senior FPR gap 0.255 > 0.193 + 0.05); seed 12 passed (v7 = E07, AP 0.673 vs champion 0.668, challenger) |
 | Deploy agent: alias change v1 → v4 (resolve, recreate, smoke) | – | 10 s |
 | Deploy agent: broken image tag → automatic rollback | – | 6 s, no downtime (pull failed first) |

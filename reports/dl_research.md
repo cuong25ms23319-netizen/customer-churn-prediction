@@ -91,8 +91,9 @@ learns those scores. That student is experiment E07 and the production model. XG
 stays as the baseline and the rollback target. TabICL was preferred to TabPFN v2 as the teacher
 because its code is BSD-3-Clause and the two score the same here.
 
-Not done: single-request latency of TabPFN / TabICL was not measured, and none of the models in
-this file were scored on the locked test split.
+Single-request latency of TabICL was measured later (`reports/teacher_latency.md`: p95 37.7 s per
+customer on one CPU thread, against 6.3 ms for the distilled student); TabPFN's was not. None of
+the models in this file were scored on the locked test split.
 
 ## How to reproduce
 

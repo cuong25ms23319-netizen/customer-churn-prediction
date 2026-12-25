@@ -144,7 +144,7 @@ Cuối cùng là cột bên phải. Nếu SMOTE trước khi chia dữ liệu, c
 
 Nhóm cũng thử một ý khác: chỉ cho model học khách ở lại, rồi coi khách nào khác lạ là sắp rời.
 
-Kết quả ROC-AUC khoảng 0,5, tức là ngang tung đồng xu.
+Kết quả ROC-AUC khoảng 0,5, tức là ngang tung đồng xu. Average Precision cũng chỉ khoảng 0,28, sát mức đoán ngẫu nhiên 0,265, trong khi XGBoost đạt 0,668.
 
 Lý do thì phần EDA đã cho thấy. Khách rời đi không hề lạ: họ là khách mới, ký theo tháng, một kiểu khách rất phổ biến. Kết quả không tốt nhưng có ích, vì nó xác nhận bài toán này nên học có giám sát.
 
@@ -279,7 +279,7 @@ Trò là năm mạng nơ-ron MLP-PLR giống nhau, chỉ khác điểm khởi t�
 
 Hàng dưới là lúc phục vụ. Đường nét đứt cho thấy API dùng lại năm mạng trò đã học: lấy trung bình, hiệu chỉnh thành xác suất, rồi xếp khách vào mức rủi ro thấp, vừa hoặc cao theo ngưỡng 0,37 và 0,65. Không cần TabICL, nên p95 khoảng 92 mili giây.
 
-Dải dưới cùng là kết quả: trò đạt AP 0,672, gần bằng thầy 0,673, và hơn XGBoost v1, 0,657.
+Bảng dưới cùng là lý do phải có trò. Nhóm đo cả hai model chấm từng khách một, với một luồng CPU như trong API. Thầy TabICL cần khoảng 37,7 giây cho mỗi khách và gần 10 GB RAM, vì mỗi lần phải đọc lại cả 4.930 khách train. Trò v5 chỉ cần 6,3 mili giây và 0,4 GB, nhanh hơn khoảng 6.000 lần. Độ chính xác gần như không mất: AP 0,672 so với 0,673.
 
 **Nếu được hỏi**
 
@@ -287,7 +287,9 @@ Dải dưới cùng là kết quả: trò đạt AP 0,672, gần bằng thầy 0
 - **Thầy có thấy nhãn của khách mà nó chấm không?** Không. Tập train chia 5 phần; mỗi phần được chấm bởi một TabICL chỉ thấy 4 phần còn lại.
 - **Vì sao năm mạng?** Mỗi mạng lệch một chút do khởi tạo ngẫu nhiên; lấy trung bình cho điểm ổn định hơn. Năm mạng nhỏ vẫn chạy nhanh.
 - **PLR là gì?** Cách biến mỗi cột số như số tháng hay cước tháng thành một vector qua các hàm sin và cos, giúp mạng học các ngưỡng như "dưới 12 tháng".
-- **Sao không dùng thẳng TabICL?** Mỗi lần dự đoán nó phải đọc lại cả tập train, chậm và nặng cho API. Trò giữ gần trọn độ chính xác mà nhanh hơn nhiều.
+- **Sao không dùng thẳng TabICL?** Nhóm đã đo: chấm một khách mất p95 37,7 giây với một luồng CPU (như API), 17,3 giây với bốn luồng, và cần khoảng 9,8 GB RAM. Mục tiêu của API là dưới 100 mili giây. Trò chấm một khách trong 6,3 mili giây, AP chỉ kém 0,0008. Chi tiết trong reports/teacher_latency.md.
+- **Số đo trong điều kiện nào?** MacBook M4 Pro, chỉ CPU, 30 lượt chấm cho thầy và 200 lượt cho trò, khách lấy từ tập val. Thời gian là riêng phần model; cả request /predict của v5 (gồm SHAP, kiểm tra dữ liệu) có p95 92 mili giây.
+- **Chấm theo lô thì sao?** Thầy nhanh hơn khi chấm nhiều khách một lúc (khoảng 0,19 giây mỗi khách cho 200 khách), hợp cho chấm hàng đêm nhưng vẫn không hợp cho API trả lời từng yêu cầu.
 
 ## Slide 16. Architecture: six zones, one Docker Compose stack
 

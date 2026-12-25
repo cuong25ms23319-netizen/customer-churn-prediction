@@ -20,7 +20,7 @@ check)
   echo "host ready: $(git rev-parse --short HEAD), MLflow running"
   ;;
 sample)
-  .venv/bin/python scripts/make_incoming_sample.py --n "${SAMPLE_ROWS:-700}" --seed "${RUN_NUMBER:-7}"
+  .venv/bin/python scripts/make_incoming_sample.py --n "${SAMPLE_ROWS:-500}" --seed "${SEED:-${RUN_NUMBER:-7}}"
   ;;
 run)
   code=0

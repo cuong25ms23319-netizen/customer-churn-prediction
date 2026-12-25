@@ -36,7 +36,8 @@ GitHub: **Actions → retrain → Run workflow**.
 
 | Input | Meaning |
 | --- | --- |
-| `sample_rows` | Demo only: write this many simulated new customers first. `0` uses `data/incoming/` as it is. |
+| `sample_rows` | Demo only: write this many simulated new customers first (default 500). `0` uses `data/incoming/` as it is. Keep it near 500: E07 needs teacher scores for 90% of the training rows, and 700 new rows drop that to 89%, so E07 is skipped. |
+| `seed` | Demo only: seed for the simulated customers (default 12). Measured on 2026-12-25: seed 12 passes the gate (E07, AP 0.673 vs champion 0.668); seed 11 is rejected on the senior FPR gap. Empty uses the run number. |
 | `force` | Train even when `data/incoming/` has not changed since the last run. |
 
 The run page shows the result table (new AP against the champion's, senior FPR gap, rows added).
