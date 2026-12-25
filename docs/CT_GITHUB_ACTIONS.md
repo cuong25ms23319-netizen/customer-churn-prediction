@@ -65,3 +65,11 @@ The same steps run without GitHub: `CHURN_HOME=$PWD bash scripts/ci_retrain.sh c
 - The job trains E07 only. The TabICL teacher scores just the new training customers, with the
   customers it already scored as context (about 30 s for 500 to 600 customers, 2.4 GB of memory;
   the checkpoint comes from the host's `~/.cache/huggingface`, mounted into the container).
+
+## Serve a model from GitHub
+
+`.github/workflows/serve-model.yml` (**Actions → serve-model → Run workflow**, alias `champion` or
+`challenger`) runs `scripts/update_model.sh` on the same runner, the same as `make update-model`:
+resolve the alias in MLflow, fetch and check the bundle, recreate api, check `/ready` and the smoke
+test, roll back on failure. The run page shows the model served before and after. Promoting stays
+a human step (`make promote MV=<n> REASON=...`).

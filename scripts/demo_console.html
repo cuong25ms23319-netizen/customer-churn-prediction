@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churn MLOps · Demo console</title>
+<style>
+  :root {
+    --navy: #173a56; --teal: #1b998b; --teal-soft: #e3f3f1; --orange: #e0582f;
+    --orange-soft: #fcebe5; --ink: #1f2933; --muted: #66727f; --line: #dfe5ea;
+    --bg: #f4f6f8; --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  header { background: var(--navy); color: #fff; padding: 18px 28px; display: flex;
+           align-items: center; gap: 24px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+  header .sub { color: #b9cad8; font-size: 13px; }
+  .pills { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+  .pill { background: rgba(255,255,255,.1); border-radius: 10px; padding: 7px 12px; min-width: 120px; }
+  .pill .k { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: #b9cad8; }
+  .pill .v { font-size: 16px; font-weight: 650; }
+  .ok { color: #7ee2c4; } .bad { color: #ffab91; }
+  main { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(420px, 1.1fr);
+         gap: 20px; padding: 20px 28px 28px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+                 padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .num { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 13px;
+         display: inline-flex; align-items: center; justify-content: center; }
+  .card p.hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  button.act { text-align: left; border: 1px solid var(--line); background: #fbfcfd;
+               border-radius: 10px; padding: 10px 12px; cursor: pointer; font: inherit;
+               color: var(--ink); transition: border-color .15s, background .15s; }
+  button.act:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-soft); }
+  button.act:disabled { opacity: .45; cursor: not-allowed; }
+  button.act b { display: block; font-size: 14px; }
+  button.act span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  button.act.human { border-color: #f0c2b2; }
+  button.act.human:hover:not(:disabled) { border-color: var(--orange); background: var(--orange-soft); }
+  button.act.running { border-color: var(--teal); background: var(--teal-soft); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { text-decoration: none; color: var(--navy); border: 1px solid var(--line);
+             background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .links a:hover { border-color: var(--navy); }
+  .log { position: sticky; top: 16px; display: flex; flex-direction: column;
+         height: calc(100vh - 120px); min-height: 420px; }
+  .logbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .logbar h2 { margin: 0; font-size: 15px; }
+  .state { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: #eef1f4; color: var(--muted); }
+  .state.run { background: var(--teal-soft); color: var(--teal); }
+  .state.fail { background: var(--orange-soft); color: var(--orange); }
+  .logbar button { margin-left: auto; border: 1px solid var(--line); background: #fff;
+                   border-radius: 8px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  pre { flex: 1; margin: 0; overflow: auto; background: #0f1b26; color: #d6e2ec; border-radius: 12px;
+        padding: 14px 16px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  pre .cmd { color: #7ee2c4; } pre .err { color: #ffab91; } pre .done { color: #9fd3ff; }
+  .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+              border: 1px solid #f0c2b2; background: var(--orange-soft); margin-right: 5px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Customer churn · MLOps demo console</h1>
+    <div class="sub">Mỗi nút chạy một lệnh cố định trên máy chủ demo; log hiện bên phải.</div>
+  </div>
+  <div class="pills">
+    <div class="pill"><div class="k">API</div><div class="v" id="p-api">…</div></div>
+    <div class="pill"><div class="k">Model đang chạy</div><div class="v" id="p-model">…</div></div>
+    <div class="pill"><div class="k">Retrain gần nhất</div><div class="v" id="p-retrain">…</div></div>
+    <div class="pill"><div class="k">Deploy gần nhất</div><div class="v" id="p-deploy">…</div></div>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2><span class="num" style="background:var(--teal)">1</span>CT: huấn luyện lại khi có dữ liệu mới</h2>
+      <p class="hint">Tạo 500 khách mới mô phỏng → thầy TabICL chấm khách mới → 5 mạng trò học lại → cổng chất lượng → đăng ký <code>challenger</code>. Khoảng 1 phút. API không đổi.</p>
+      <div class="grid">
+        <button class="act" data-a="retrain_pass"><b>Retrain · qua cổng</b><span>seed 12 → challenger mới trên MLflow</span></button>
+        <button class="act" data-a="retrain_reject"><b>Retrain · bị chặn</b><span>seed 11 → chênh FPR khách cao tuổi, cảnh báo Telegram</span></button>
+        <button class="act" data-a="registry"><b>Xem registry</b><span>các version, AP, nhãn champion / challenger</span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num" style="background:var(--orange)">2</span>CD: người duyệt quyết định, agent triển khai</h2>
+      <p class="hint">Promote chỉ đổi nhãn trên MLflow. API chỉ đổi khi bấm <b>Triển khai champion</b>: tải model, đổi container, smoke test, lỗi thì tự quay lại.</p>
+      <div class="grid">
+        <button class="act human" data-a="promote_challenger"><b>Promote challenger</b><span>người duyệt: challenger → champion</span></button>
+        <button class="act" data-a="update_model"><b>Triển khai champion</b><span>deploy agent đưa champion lên API (~10 giây)</span></button>
+        <button class="act human" data-a="promote_v5"><b>Promote v5</b><span>quay về v5, rồi bấm Triển khai champion</span></button>
+        <button class="act" data-a="smoke"><b>Smoke test</b><span>health, ready, predict, explain, metrics</span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num" style="background:#d99a1e">3</span>Giám sát và cảnh báo</h2>
+      <p class="hint">Mở nhóm Telegram và Grafana trước. ApiDown báo sau khoảng 25 giây; bật lại API thì có tin "ĐÃ HẾT".</p>
+      <div class="grid">
+        <button class="act" data-a="api_stop"><b>Tắt API</b><span>gây sự cố ApiDown</span></button>
+        <button class="act" data-a="api_start"><b>Bật lại API</b><span>khởi động và smoke test</span></button>
+        <button class="act" data-a="alert_test"><b>Tin cảnh báo thử</b><span>gửi Telegram ngay, tự hết sau 90 giây</span></button>
+        <button class="act" data-a="drift"><b>Dữ liệu bị lệch</b><span>600 request lệch → FeatureDrift, ScoreDrift</span></button>
+        <button class="act" data-a="normal"><b>Dữ liệu bình thường</b><span>600 request khách thật</span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Mở nhanh</h2>
+      <div class="links">
+        <a href="http://localhost:8000/ui" target="_blank">Trang chăm sóc /ui</a>
+        <a href="http://localhost:8000/docs" target="_blank">Swagger</a>
+        <a href="http://localhost:3000/d/churn-api" target="_blank">Grafana</a>
+        <a href="http://localhost:5001/#/models/churn-model" target="_blank">MLflow registry</a>
+        <a href="http://localhost:9090/alerts" target="_blank">Prometheus alerts</a>
+        <a href="http://localhost:9093" target="_blank">Alertmanager</a>
+        <a href="https://web.telegram.org" target="_blank">Telegram</a>
+        <a href="https://github.com/cuong25ms23319-netizen/customer-churn-prediction/actions/workflows/retrain.yml" target="_blank">GitHub Actions · retrain</a>
+      </div>
+    </section>
+  </div>
+
+  <div class="log">
+    <div class="logbar">
+      <h2 id="log-title">Log</h2>
+      <span class="state" id="state">sẵn sàng</span>
+      <button id="clear">Xoá log</button>
+    </div>
+    <pre id="out">Bấm một nút bên trái để bắt đầu.</pre>
+    <div class="legend"><i></i>Khung cam: bước con người quyết định.</div>
+  </div>
+</main>
+
+<script>
+const ACTIONS = __ACTIONS__;
+const out = document.getElementById("out");
+const stateEl = document.getElementById("state");
+const buttons = [...document.querySelectorAll("button.act")];
+
+function setState(text, cls) { stateEl.textContent = text; stateEl.className = "state " + (cls || ""); }
+
+function append(text) {
+  const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+  for (const line of text.split(/(?<=\n)/)) {
+    const span = document.createElement("span");
+    if (line.startsWith("$ ")) span.className = "cmd";
+    else if (/^exit code|error|failed|rejected/i.test(line)) span.className = "err";
+    else if (/^done\s*$/.test(line)) span.className = "done";
+    span.textContent = line;
+    out.appendChild(span);
+  }
+  if (atBottom) out.scrollTop = out.scrollHeight;
+}
+
+async function run(name, btn) {
+  buttons.forEach(b => b.disabled = true);
+  btn.classList.add("running");
+  document.getElementById("log-title").textContent = ACTIONS[name];
+  out.textContent = "";
+  setState("đang chạy", "run");
+  const started = Date.now();
+  let failed = false;
+  try {
+    const res = await fetch("/run/" + name, { method: "POST", headers: { "X-Demo": "1" } });
+    if (!res.ok) { append(await res.text() + "\n"); failed = true; }
+    else {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let last = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        last = dec.decode(value, { stream: true });
+        append(last);
+      }
+      failed = !/done\s*$/.test(out.textContent);
+    }
+  } catch (e) { append("\n" + e + "\n"); failed = true; }
+  const secs = ((Date.now() - started) / 1000).toFixed(1);
+  setState((failed ? "lỗi" : "xong") + " · " + secs + " giây", failed ? "fail" : "");
+  btn.classList.remove("running");
+  buttons.forEach(b => b.disabled = false);
+  refresh();
+}
+
+buttons.forEach(b => b.addEventListener("click", () => run(b.dataset.a, b)));
+document.getElementById("clear").onclick = () => { out.textContent = ""; setState("sẵn sàng"); };
+
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  return s < 90 ? Math.round(s) + " giây trước" : s < 5400 ? Math.round(s / 60) + " phút trước"
+       : Math.round(s / 3600) + " giờ trước";
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/status")).json();
+    const api = document.getElementById("p-api");
+    api.textContent = s.api ? "ONLINE" : "DOWN";
+    api.className = "v " + (s.api ? "ok" : "bad");
+    document.getElementById("p-model").textContent = s.api ? s.api.model_version : "–";
+    for (const t of ["retrain", "deploy"]) {
+      const el = document.getElementById("p-" + t), d = s[t];
+      if (!d) { el.textContent = "–"; continue; }
+      const word = d.status === 1 ? "OK" : d.status === 0 ? "không đổi" : "lỗi";
+      el.textContent = word + " · " + ago(d.timestamp);
+      el.className = "v " + (d.status < 0 ? "bad" : "ok");
+      el.title = d.detail || "";
+    }
+  } catch (e) { /* console server stopped */ }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

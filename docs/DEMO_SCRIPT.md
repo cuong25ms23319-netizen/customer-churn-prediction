@@ -5,6 +5,16 @@ ApiDown. HighErrorRate is rehearsed and
 recorded in Phase 3 and shown live only in Q&A. Every step has a backup screenshot in
 `docs/evidence/` **[HUMAN]**.
 
+## Demo console (buttons instead of a terminal)
+
+`make demo-console`, then open http://127.0.0.1:8090. One button per step: retrain (seed 12
+passes, seed 11 is rejected), registry, promote the challenger, serve the champion, promote v5,
+smoke test, stop and start the API, test alert, drifted and normal traffic. Each button runs a
+fixed command from `scripts/demo_console.py` and streams its output; the header shows the API,
+the model it serves, and the last retrain and deploy. "Promote challenger" reads the registry
+version from MLflow (registry numbers and bundle names no longer match, for example bundle v12 =
+registry version 14). Measured on 2026-12-25: retrain button 52 s, registry 2 s.
+
 ## Before the slot
 
 ```bash

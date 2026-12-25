@@ -1,0 +1,56 @@
+# Serve the model behind a registry alias, from GitHub, on the team's own machine (self-hosted
+# runner, like retrain.yml). Same as `make update-model` on the host: resolve the alias in MLflow,
+# fetch and golden-check the bundle, recreate api, check /ready and the smoke test, roll back on
+# failure, add a row to docs/RELEASES.md. Promoting stays a separate, human step (make promote).
+#
+# Only started by hand, never by a pull request: a self-hosted runner must not run code from
+# forks. Runner setup: docs/CT_GITHUB_ACTIONS.md.
+name: serve-model
+
+on:
+  workflow_dispatch:
+    inputs:
+      alias:
+        description: Registry alias to serve
+        type: choice
+        options: [champion, challenger]
+        default: champion
+
+permissions:
+  contents: read
+
+concurrency:
+  group: serve-model
+  cancel-in-progress: false
+
+jobs:
+  serve:
+    runs-on: [self-hosted, churn-host]
+    timeout-minutes: 10
+    env:
+      CHURN_HOME: ${{ vars.CHURN_HOME }}
+      ALIAS: ${{ inputs.alias }}
+    steps:
+      - name: Model served before
+        id: before
+        run: |
+          v=$(curl -fsS --max-time 3 http://localhost:8000/ready | sed -n 's/.*"model_version":"\([^"]*\)".*/\1/p' || true)
+          echo "version=${v:-down}" >> "$GITHUB_OUTPUT"
+
+      - name: Serve the ${{ inputs.alias }} model (deploy agent)
+        run: bash "$CHURN_HOME/scripts/update_model.sh" "$ALIAS"
+
+      - name: Result
+        if: always()
+        run: |
+          after=$(curl -fsS --max-time 3 http://localhost:8000/ready | sed -n 's/.*"model_version":"\([^"]*\)".*/\1/p' || true)
+          {
+            echo "## Serve model: ${ALIAS}"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Before | ${{ steps.before.outputs.version }} |"
+            echo "| Now | ${after:-down} |"
+            echo
+            echo "Last deploy: $(sed -n 's/.*"detail": *"\([^"]*\)".*/\1/p' "$CHURN_HOME/ops/status/deploy.json")"
+          } >> "$GITHUB_STEP_SUMMARY"

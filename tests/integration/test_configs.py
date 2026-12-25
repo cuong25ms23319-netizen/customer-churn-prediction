@@ -114,7 +114,7 @@ def test_env_example_keys():
 
 
 def test_workflows_parse():
-    for name in ("ci.yml", "release.yml", "deploy.yml", "retrain.yml"):
+    for name in ("ci.yml", "release.yml", "deploy.yml", "retrain.yml", "serve-model.yml"):
         wf = _yaml(f".github/workflows/{name}")
         assert wf["jobs"], name
 
@@ -125,6 +125,9 @@ def test_retrain_runs_only_by_hand_or_schedule():
     triggers = wf.get("on", wf.get(True))  # PyYAML reads the key `on` as True
     assert set(triggers) == {"workflow_dispatch", "schedule"}
     assert "self-hosted" in wf["jobs"]["retrain"]["runs-on"]
+    serve = _yaml(".github/workflows/serve-model.yml")
+    assert set(serve.get("on", serve.get(True))) == {"workflow_dispatch"}
+    assert "self-hosted" in serve["jobs"]["serve"]["runs-on"]
     for name in ("ci.yml", "release.yml", "deploy.yml"):
         for job in _yaml(f".github/workflows/{name}")["jobs"].values():
             assert "self-hosted" not in str(job.get("runs-on", "")), name

@@ -8,7 +8,7 @@ PROM_IMAGE := prom/prometheus:v3.16.0
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 export GIT_SHA
 
-.PHONY: model-pack model-install alert-test telegram-chat-id error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
+.PHONY: demo-console update-model model-pack model-install alert-test telegram-chat-id error-analysis setup dl-research data lint test test-real fixture train-local train evaluate-test build up down \
 	smoke load demo-warmup switch promcheck promtest freeze registry register promote fetch-model mlflow-artifacts \
 	drift-backfill drift-demo retrain retrainer deploy-once profit shap anomaly oneclass-cl distill imbalance supcon-kd finetune-report survival
 
@@ -180,3 +180,12 @@ retrainer: ops-dirs
 
 deploy-once: ops-dirs
 	bash scripts/deploy_agent.sh
+
+# Serve the model behind the registry alias (default champion), no git needed:
+#   make update-model            make update-model ALIAS=challenger
+update-model: ops-dirs
+	bash scripts/update_model.sh $(or $(ALIAS),champion)
+
+# Web page with one button per demo step: http://127.0.0.1:8090 (Ctrl+C to stop)
+demo-console: ops-dirs
+	$(BIN)/python scripts/demo_console.py

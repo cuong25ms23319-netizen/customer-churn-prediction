@@ -11,5 +11,7 @@ curl -fsS -X POST "$BASE/predict" -H 'Content-Type: application/json' \
   --data @examples/customer.json && echo
 curl -fsS -X POST "$BASE/explain?top_k=3" -H 'Content-Type: application/json' \
   --data @examples/customer.json | grep -q '"contributions"' && echo "explain ok"
-curl -fsS "$BASE/metrics" | grep -q http_requests_total && echo "metrics ok"
+# read the whole page first: grep -q stops early and curl would report a write error
+metrics="$(curl -fsS "$BASE/metrics")"
+grep -q http_requests_total <<< "$metrics" && echo "metrics ok"
 echo "smoke passed"
