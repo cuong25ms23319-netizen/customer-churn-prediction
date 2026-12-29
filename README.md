@@ -324,6 +324,15 @@ Never export `MODEL_VERSION` in the shell; `.env` is the release manifest. After
 `release.yml` runs `.github/workflows/deploy.yml` as a rehearsal on a hosted runner (pull the new
 image, start it, smoke test it); the deploy PR is opened only if the rehearsal passes.
 
+## Responsible AI
+
+- Fairness: SeniorCitizen FPR gap flagged and reported, gender gaps inconclusive; the retrain gate
+  rejects a model that widens the senior gap (`reports/fairness_val.md`).
+- Explainability: SHAP per customer in `/explain` and `/ui` (`reports/shap_report.md`).
+- Data privacy and ethical considerations: [docs/MODEL_CARD.md](docs/MODEL_CARD.md#data-privacy)
+  (data minimisation, no IDs or protected attributes in model inputs, metrics or responses;
+  human in the loop; known gaps such as missing auth and TLS).
+
 ## Limitations
 
 - Snapshot data, not a 30-day forecast.

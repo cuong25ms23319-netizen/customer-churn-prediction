@@ -238,6 +238,9 @@ mới báo.
 - **Riêng tư:** không có ID khách trong đặc trưng hay nhãn số liệu; trang `/ui` không trả giới
   tính, tuổi hay nhãn churn.
 - **Con người quyết định:** hệ thống chỉ gợi ý.
+- **Chi tiết riêng tư và đạo đức:** `docs/MODEL_CARD.md`, mục *Data privacy* và *Ethical
+  considerations* (tối thiểu hoá dữ liệu, các khoảng trống như thiếu đăng nhập và HTTPS, Nghị định
+  13/2023).
 
 ## 8. Giá trị kinh doanh (dựa trên giả định)
 

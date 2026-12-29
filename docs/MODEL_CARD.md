@@ -192,12 +192,54 @@ test: p95 91.6 ms (target < 100 ms). When a second actionable reason also raises
 remain hypotheses: their effect on retention is not measured; an A/B test and an uplift model
 would be the next step.
 
+## Data privacy
+
+What the system holds, and what it does with it. Each point is enforced in code or config, not
+only promised here.
+
+| Data | Where | Protection |
+| --- | --- | --- |
+| Raw dataset (`customerID`, 17 service and billing fields, `gender`, `SeniorCitizen`, `Churn`) | `data/raw/`, local only | Public IBM sample with no names, phone numbers, addresses or payment details. Not committed (`.gitignore`), downloaded by `make data` and checked against the SHA-256 in `data/manifest.json`. |
+| Model inputs | bundle, `/predict` | Data minimisation: only the 17 service and billing fields. `customerID`, `gender` and `SeniorCitizen` are never model inputs (`audit_only` in `configs/schema.yaml`). The request schema uses `extra="forbid"` (`api/schemas.py`), so the API rejects any extra field, including an ID or a protected attribute. |
+| Protected attributes | `reports/fairness_*.md` | `gender` and `SeniorCitizen` are read only by the offline fairness audit, which publishes group rates, never rows. |
+| API responses | `/customers`, `/ui` | `api/customers.py` never returns `gender`, `SeniorCitizen` or the churn label. |
+| Request logs | API container | The API does not log request bodies; it logs only which bundle it loaded. The uvicorn access log records paths, so `GET /customers/{id}` leaves a customer ID in the container log. |
+| Metrics | Prometheus, Grafana | Labels are low-cardinality categories only (risk level, contract, tenure band, model version), never a customer ID (`api/metrics.py`). Drift is measured on binned histograms, not stored rows. |
+| Retrain data | `data/incoming/`, `splits/teacher_tabicl_retrain.json` | Not committed (`.gitignore`). The demo file is sampled from the training split under new IDs (simulated). |
+| Experiments | MLflow (`mlruns/`) | Parameters, metrics and bundles only; no customer rows are logged. Not committed. |
+| Secrets | `.env` | The Telegram bot token lives in `.env` (not committed); `.env.example` holds placeholders. |
+
+Gaps and what production would need:
+
+- No authentication or TLS; port 8000 is published on all interfaces by `docker-compose.yml`.
+  A real deployment needs a gateway with login, HTTPS and role-based access (only the retention
+  team sees `/customers` and `/ui`).
+- The access log should be turned off or have IDs masked, and logs need a retention limit.
+- Real customer data would need a lawful basis and a stated purpose (retention outreach),
+  pseudonymised IDs, a retention period, and a way to honour deletion and opt-out requests
+  (for example under GDPR or Vietnam's Decree 13/2023 on personal data protection). Customers who
+  opt out of marketing must be removed from the call list before scoring.
+- The dataset is a public sample; nothing here has been checked against a real company's
+  consent records.
+
+## Ethical considerations
+
+| Risk | Who is affected | What the system does | What remains |
+| --- | --- | --- | --- |
+| Unequal errors | Senior customers who do not churn are flagged more often (FPR gap +0.18 [+0.09, +0.28], v5, validation) | Measured and reported (`reports/fairness_val.md`); the model never sees age; the retrain gate rejects a model whose senior FPR gap grows by more than 0.05 (`src/churn/retrain.py`) | No group-specific threshold, because the extra flags lead to an offer, not a penalty. Offers to seniors are reviewed by hand. |
+| Proxy discrimination | Groups linked to contract type, fiber or bill size | SHAP shows the senior gap comes from Contract, InternetService and MonthlyCharges, not from a hidden age signal | These are legitimate business drivers, but they still correlate with age; the audit is repeated for every retrained model. |
+| Unfair treatment by score | Customers not flagged get no offer | The score only orders who is called first; it is used for retention offers only | Not for pricing, credit, service level or any negative action (stated in Intended use). |
+| Manipulative outreach | Customers who are called | Suggested actions are concrete service offers (longer contract, tech support, auto-pay) shown with their reason | Action texts come from a fixed rule table (`src/churn/rules.py`), not generated text; the effect of an action on the customer is not measured (needs an A/B test). |
+| Automation without oversight | Everyone scored | Human in the loop: the care team decides whom to call; a person promotes every retrained model; deploys roll back on a failed smoke test | Accuracy after deployment is not measured because outcomes are not fed back; only drift is monitored. |
+| Over-trust in explanations | Care team | `/ui` states under every SHAP waterfall that the values are contributions to the prediction, not causes of churn | Staff need a short briefing that a reason is a model signal, not a fact about the customer. |
+| Misleading performance claims | Readers of reports and slides | Test split locked and scored once; E07 vs XGBoost reported with corrected intervals that contain 0; business figures marked as assumptions | — |
+
 ## Limitations
 
 Snapshot data, not a 30-day forecast; one validation split and in-sample calibration Brier;
 duplicate feature rows across splits; retention suggestions are unproven hypotheses. E07 is not
 shown to beat XGBoost and has no test-split result; its `/predict` actions are rule-based; and
-retraining it needs fresh TabICL scores (a manual step outside the weekly job). Input and score drift
+retraining it calls the TabICL teacher for new customers (about 30 s per 500 rows). Input and score drift
 are monitored against the training reference (PSI, alert above 0.2); accuracy after deployment is
 not, because outcomes are not fed back. Retrained models pass a gate (AP, senior FPR gap, golden
 rows) and are promoted by a person.
