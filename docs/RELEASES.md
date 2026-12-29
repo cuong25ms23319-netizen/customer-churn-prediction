@@ -19,3 +19,6 @@ One row per model switch, appended by `make switch VERSION=...` (`scripts/switch
 | 2026-12-25T16:22Z | local | v12 | mlp | 0.668 | deploy-agent | auto-deploy champion |
 | 2026-12-25T16:26Z | local | v5 | mlp | 0.6693 | deploy-agent | auto-deploy champion |
 | 2026-12-25T16:28Z | local | v13 | mlp | 0.6713 | deploy-agent | auto-deploy champion |
+| 2026-12-25T16:39Z | local | v14 | mlp | 0.6628 | deploy-agent | auto-deploy champion |
+| 2026-12-25T16:40Z | local | v5 | mlp | 0.6693 | deploy-agent | auto-deploy champion |
+| 2026-12-26T06:50Z | local | v14 | mlp | 0.6628 | deploy-agent | auto-deploy champion |

@@ -353,6 +353,8 @@ IBM Telco Customer Churn sample data from
 
 | Member | Area | Main contributions |
 | --- | --- | --- |
-| TBD (A) | data, tests, CI | TBD |
-| TBD (B) | modeling, explain, fairness, rules, model card | TBD |
-| TBD (C) | API, Docker, monitoring, release | TBD |
+| Nguyễn Huy Cường (lead) | modeling, deep learning, CT | XGBoost baseline, TabICL teacher, distilled MLP-PLR v5, experiments, MLflow registry, retrain |
+| Lê Lâm Vĩnh | business value, responsible AI | EDA, profit and budget analysis, SHAP, fairness, model card, slides |
+| Nguyễn Đức Minh Khoa | MLOps platform | data pipeline, tests, Docker, CI/CD, API, monitoring, alerting, deploy and rollback |
+
+Full roles and responsibilities: [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -271,7 +271,7 @@ Model không hề dùng tuổi. Biểu đồ cho thấy chênh lệch đến t�
 
 Slide này giải thích model đang chạy, v5, bằng hình. Ý tưởng là thầy dạy trò; tên kỹ thuật là knowledge distillation.
 
-Hàng trên là lúc huấn luyện, chỉ chạy một lần. Thầy là TabICL, một transformer đã được huấn luyện sẵn trên rất nhiều bảng dữ liệu giả lập. Nó chính xác nhưng chậm, vì mỗi lần dự đoán phải đọc lại cả tập train, nên nhóm không đưa nó lên API. Nhóm chỉ dùng nó để chấm điểm 4.930 khách trong tập train.
+Hàng trên là lúc huấn luyện, chỉ chạy một lần. Thầy là TabICL, một transformer đã được huấn luyện sẵn trên rất nhiều bảng dữ liệu giả lập. Nó chính xác nhưng chậm, vì mỗi lần dự đoán phải đọc lại cả tập train, nên nhóm không đưa nó lên API. Nhóm chỉ dùng nó để chấm điểm 4.930 khách trong tập train. Điểm lấy theo kiểu out-of-fold, viết tắt OOF: tập train chia 5 phần, mỗi phần được chấm bởi một TabICL chỉ học 4 phần còn lại, nên thầy không thấy nhãn của khách mà nó chấm.
 
 Điểm của thầy chứa nhiều thông tin hơn nhãn 0/1. Ô nhãn mềm có ba ví dụ thật. Hai khách đầu cùng hợp đồng theo tháng, cùng mới dùng một tháng. Một người rời, một người ở. Nhãn 0/1 nói người thứ hai an toàn; thầy nói hồ sơ này vẫn rủi ro 60%. Người thứ ba ký hai năm, đã dùng 55 tháng mà vẫn rời; thầy cho điểm gần 0, vì hồ sơ như vậy rất hiếm khi rời. Học theo điểm này, trò ít bị lừa bởi các trường hợp ngoại lệ.
 
