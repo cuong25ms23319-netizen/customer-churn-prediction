@@ -217,7 +217,7 @@ Gaps and what production would need:
 - The access log should be turned off or have IDs masked, and logs need a retention limit.
 - Real customer data would need a lawful basis and a stated purpose (retention outreach),
   pseudonymised IDs, a retention period, and a way to honour deletion and opt-out requests
-  (for example under GDPR or Vietnam's Decree 13/2023 on personal data protection). Customers who
+  (for example under GDPR or Vietnam's Law on Personal Data Protection, in force since 1 January 2026, and Decree 356/2025). Customers who
   opt out of marketing must be removed from the call list before scoring.
 - The dataset is a public sample; nothing here has been checked against a real company's
   consent records.
